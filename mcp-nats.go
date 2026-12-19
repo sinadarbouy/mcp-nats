@@ -127,29 +127,7 @@ var ExtractNatsInfoFromHeaders server.SSEContextFunc = func(ctx context.Context,
 		u = defaultNatsURL
 	}
 
-	// Check for no-authentication flag
-	noAuth := os.Getenv("NATS_NO_AUTHENTICATION") == "true"
-
-	// Check for user/password authentication
-	user, password := common.GetUserPassFromEnv()
-
-	if noAuth {
-		// Anonymous connection
-		authStrategy := common.NewAnonymousAuthStrategy()
-		return WithNatsAuthConfig(WithNatsURL(ctx, u), authStrategy)
-	} else if user != "" && password != "" {
-		// User/password authentication
-		authStrategy := common.NewUserPassAuthStrategy(user, password)
-		return WithNatsAuthConfig(WithNatsURL(ctx, u), authStrategy)
-	} else {
-		// Credentials-based authentication (existing behavior)
-		creds, err := common.GetCredsFromEnv()
-		if err != nil {
-			slog.Error("Failed to get NATS credentials", "error", err)
-			creds = make(map[string]common.NATSCreds)
-		}
-		return WithNatsCreds(WithNatsURL(ctx, u), creds)
-	}
+	return withAuthContext(ctx, u, "Failed to get NATS credentials")
 }
 
 // ExtractNatsInfoFromEnv is a StdioContextFunc that extracts NATS configuration
@@ -169,28 +147,28 @@ var ExtractNatsInfoFromEnv server.StdioContextFunc = func(ctx context.Context) c
 		u = defaultNatsURL
 	}
 
-	// Check for no-authentication flag
+	return withAuthContext(ctx, u, "Failed to get NATS credentials from environment")
+}
+
+func withAuthContext(ctx context.Context, natsURL, credsError string) context.Context {
 	noAuth := os.Getenv("NATS_NO_AUTHENTICATION") == "true"
-
-	// Check for user/password authentication
 	user, password := common.GetUserPassFromEnv()
+	nkey := common.GetNKeyFromEnv()
 
-	if noAuth {
-		// Anonymous connection
-		authStrategy := common.NewAnonymousAuthStrategy()
-		return WithNatsAuthConfig(WithNatsURL(ctx, u), authStrategy)
-	} else if user != "" && password != "" {
-		// User/password authentication
-		authStrategy := common.NewUserPassAuthStrategy(user, password)
-		return WithNatsAuthConfig(WithNatsURL(ctx, u), authStrategy)
-	} else {
-		// Credentials-based authentication (existing behavior)
+	switch {
+	case noAuth:
+		return WithNatsAuthConfig(WithNatsURL(ctx, natsURL), common.NewAnonymousAuthStrategy())
+	case user != "" && password != "":
+		return WithNatsAuthConfig(WithNatsURL(ctx, natsURL), common.NewUserPassAuthStrategy(user, password))
+	case nkey != "":
+		return WithNatsAuthConfig(WithNatsURL(ctx, natsURL), common.NewNKeyAuthStrategy(nkey))
+	default:
 		creds, err := common.GetCredsFromEnv()
 		if err != nil {
-			slog.Error("Failed to get NATS credentials from environment", "error", err)
+			slog.Error(credsError, "error", err)
 			creds = make(map[string]common.NATSCreds)
 		}
-		return WithNatsCreds(WithNatsURL(ctx, u), creds)
+		return WithNatsCreds(WithNatsURL(ctx, natsURL), creds)
 	}
 }
 
@@ -300,7 +278,7 @@ func validateNatsURL(u string) error {
 	}
 
 	// Basic validation for NATS URL
-	if parsedURL.Scheme != "" && parsedURL.Scheme != "nats" {
+	if parsedURL.Scheme != "" && parsedURL.Scheme != "nats" && parsedURL.Scheme != "tls" {
 		return fmt.Errorf("invalid NATS URL scheme: %s", parsedURL.Scheme)
 	}
 

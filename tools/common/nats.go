@@ -49,7 +49,7 @@ func NewAnonymousAuthStrategy() *AnonymousAuthStrategy {
 }
 
 func (a *AnonymousAuthStrategy) BuildArgs(baseURL string) []string {
-	return []string{"-s", baseURL}
+	return appendTLSArgs([]string{"-s", baseURL})
 }
 
 func (a *AnonymousAuthStrategy) GetAccountName() string {
@@ -78,7 +78,7 @@ func NewUserPassAuthStrategy(user, password string) *UserPassAuthStrategy {
 
 // BuildArgs builds the arguments for the NATS CLI command
 func (u *UserPassAuthStrategy) BuildArgs(baseURL string) []string {
-	return []string{"-s", baseURL, "--user", u.user, "--password", u.password}
+	return appendTLSArgs([]string{"-s", baseURL, "--user", u.user, "--password", u.password})
 }
 
 // GetAccountName returns the account name for this authentication strategy
@@ -133,7 +133,54 @@ func NewCredentialsAuthStrategy(creds NATSCreds) (*CredentialsAuthStrategy, erro
 
 // BuildArgs builds the arguments for the NATS CLI command
 func (c *CredentialsAuthStrategy) BuildArgs(baseURL string) []string {
-	return []string{"-s", baseURL, "--creds", c.credsFile}
+	return appendTLSArgs([]string{"-s", baseURL, "--creds", c.credsFile})
+}
+
+// NKeyAuthStrategy implements NKey file authentication.
+type NKeyAuthStrategy struct {
+	nkeyFile    string
+	accountName string
+}
+
+// NewNKeyAuthStrategy creates a new NKeyAuthStrategy instance.
+func NewNKeyAuthStrategy(nkeyFile string) *NKeyAuthStrategy {
+	return &NKeyAuthStrategy{
+		nkeyFile:    nkeyFile,
+		accountName: "nkey",
+	}
+}
+
+func (n *NKeyAuthStrategy) BuildArgs(baseURL string) []string {
+	return appendTLSArgs([]string{"-s", baseURL, "--nkey", n.nkeyFile})
+}
+
+func (n *NKeyAuthStrategy) GetAccountName() string {
+	return n.accountName
+}
+
+func (n *NKeyAuthStrategy) Cleanup() error {
+	return nil
+}
+
+func appendTLSArgs(args []string) []string {
+	if cert := strings.TrimSpace(os.Getenv("NATS_CERT")); cert != "" {
+		args = append(args, "--tlscert", cert)
+	}
+	if key := strings.TrimSpace(os.Getenv("NATS_KEY")); key != "" {
+		args = append(args, "--tlskey", key)
+	}
+	if ca := strings.TrimSpace(os.Getenv("NATS_CA")); ca != "" {
+		args = append(args, "--tlsca", ca)
+	}
+	if tlsFirstEnabled() {
+		args = append(args, "--tlsfirst")
+	}
+	return args
+}
+
+func tlsFirstEnabled() bool {
+	v := strings.TrimSpace(strings.ToLower(os.Getenv("NATS_TLS_FIRST")))
+	return v == "1" || v == "true" || v == "yes"
 }
 
 // GetAccountName returns the account name for this authentication strategy
@@ -348,6 +395,11 @@ func GetUserPassFromEnv() (string, string) {
 	return user, password
 }
 
+// GetNKeyFromEnv returns the NKey file path from NATS_NKEY.
+func GetNKeyFromEnv() string {
+	return strings.TrimSpace(os.Getenv("NATS_NKEY"))
+}
+
 // GetAuthStrategy determines the current authentication strategy
 func GetAuthStrategy() string {
 	// Check for no-authentication flag
@@ -359,6 +411,10 @@ func GetAuthStrategy() string {
 	user, password := GetUserPassFromEnv()
 	if user != "" && password != "" {
 		return "userpass"
+	}
+
+	if GetNKeyFromEnv() != "" {
+		return "nkey"
 	}
 
 	// Default to credentials-based authentication
@@ -390,6 +446,8 @@ func DetermineAccountName(requestArgs map[string]interface{}) (string, error) {
 		case "userpass":
 			user, _ := GetUserPassFromEnv()
 			return fmt.Sprintf("userpass_%s", user), nil
+		case "nkey":
+			return "nkey", nil
 		default:
 			return "default", nil
 		}

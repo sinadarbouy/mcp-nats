@@ -130,6 +130,26 @@ spec:
               value: {{ .Values.nats.url | quote }}
             - name: NATS_NO_AUTHENTICATION
               value: {{ ternary "true" "false" .Values.nats.noAuthentication | quote }}
+            {{- if .Values.nats.nkey }}
+            - name: NATS_NKEY
+              value: {{ .Values.nats.nkey | quote }}
+            {{- end }}
+            {{- if .Values.nats.tls.cert }}
+            - name: NATS_CERT
+              value: {{ .Values.nats.tls.cert | quote }}
+            {{- end }}
+            {{- if .Values.nats.tls.key }}
+            - name: NATS_KEY
+              value: {{ .Values.nats.tls.key | quote }}
+            {{- end }}
+            {{- if .Values.nats.tls.ca }}
+            - name: NATS_CA
+              value: {{ .Values.nats.tls.ca | quote }}
+            {{- end }}
+            {{- if .Values.nats.tls.first }}
+            - name: NATS_TLS_FIRST
+              value: "true"
+            {{- end }}
             {{- if .Values.auth.existingSecret.name }}
             - name: NATS_USER
               valueFrom:

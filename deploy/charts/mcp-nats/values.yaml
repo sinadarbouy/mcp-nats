@@ -31,6 +31,13 @@ server:
 nats:
   url: nats://localhost:4222
   noAuthentication: true
+  # Path to an NKey seed file mounted into the pod.
+  nkey: ""
+  tls:
+    cert: ""
+    key: ""
+    ca: ""
+    first: false
 
 auth:
   existingSecret:
