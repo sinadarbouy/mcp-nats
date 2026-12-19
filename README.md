@@ -174,9 +174,9 @@ kubectl delete namespace mcp-nats-tilt --ignore-not-found
 Quick verification commands:
 ```sh
 kubectl get pods,svc -n mcp-nats-tilt
-kubectl logs -n mcp-nats-tilt deploy/mcp-nats-mcp-nats
+kubectl logs -n mcp-nats-tilt deploy/mcp-nats
 kubectl logs -n mcp-nats-tilt statefulset/nats
-kubectl port-forward -n mcp-nats-tilt svc/mcp-nats-mcp-nats 8000:8000
+kubectl port-forward -n mcp-nats-tilt svc/mcp-nats 8000:8000
 ```
 
 Auth smoke test:

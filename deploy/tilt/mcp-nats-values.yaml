@@ -1,4 +1,6 @@
 image:
+  # Empty registry so the rendered image is mcp-nats:tilt and matches Tilt's local docker_build.
+  registry: ""
   repository: mcp-nats
   tag: tilt
   pullPolicy: IfNotPresent
