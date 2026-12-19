@@ -33,7 +33,7 @@ helm upgrade --install mcp-nats . --namespace mcp-nats -f my-values.yaml
 
 Tagged releases publish this chart to **GHCR** (see the repository [release workflow](https://github.com/sinadarbouy/mcp-nats/blob/main/.github/workflows/release.yml)). The OCI registry path is `oci://ghcr.io/sinadarbouy/charts`; the chart artifact name is **`mcp-nats`**.
 
-Set **`version`** to the chart version you want (it must match a published tag’s chart, for example `0.1.4`).
+Set **`version`** to the chart version you want (it must match a published tag’s chart, for example `0.1.5`).
 
 **Direct install / upgrade**
 
@@ -42,12 +42,12 @@ Set **`version`** to the chart version you want (it must match a published tag�
 helm registry login ghcr.io
 
 helm install mcp-nats oci://ghcr.io/sinadarbouy/charts/mcp-nats \
-  --version "0.1.4" \
+  --version "0.1.5" \
   --namespace mcp-nats \
   --create-namespace
 
 helm upgrade --install mcp-nats oci://ghcr.io/sinadarbouy/charts/mcp-nats \
-  --version "0.1.4" \
+  --version "0.1.5" \
   --namespace mcp-nats \
   -f my-values.yaml
 ```
@@ -66,7 +66,7 @@ name: my-platform
 version: 0.1.0
 dependencies:
   - name: mcp-nats
-    version: "0.1.4"
+    version: "0.1.5"
     repository: "oci://ghcr.io/sinadarbouy/charts"
 ```
 

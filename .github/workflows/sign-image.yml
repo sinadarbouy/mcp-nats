@@ -1,12 +1,12 @@
 name: sign-image
 
-# Sign an already published GHCR tag (for example 0.1.4) without rebuilding.
+# Sign an already published GHCR tag (for example 0.1.5) without rebuilding.
 # Use this to remediate unsigned historical releases. New tags are signed by release.yml.
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Image tag on GHCR to sign (for example 0.1.4)
+        description: Image tag on GHCR to sign (for example 0.1.5)
         required: true
         type: string
 
