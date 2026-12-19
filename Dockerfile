@@ -34,6 +34,9 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go install github.com/na
 # Final stage
 FROM debian:trixie-slim
 
+# Official MCP Registry ownership verification for the published GHCR image.
+LABEL io.modelcontextprotocol.server.name="io.github.sinadarbouy/mcp-nats"
+
 # Create a non-root user
 RUN useradd -r -u 1000 -m mcp-nats
 

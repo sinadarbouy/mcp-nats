@@ -8,6 +8,7 @@ on:
       - "internal/**"
       - "tools/**"
       - "deploy/charts/mcp-nats/**"
+      - "server.json"
       - ".github/workflows/release.yml"
   push:
     tags:
@@ -61,6 +62,36 @@ jobs:
             exit 1
           fi
 
+          server_file="server.json"
+          if [[ ! -f "${server_file}" ]]; then
+            echo "Missing ${server_file}" >&2
+            exit 1
+          fi
+
+          server_version="$(jq -r '.version' "${server_file}")"
+          server_image="$(jq -r '.packages[0].identifier' "${server_file}")"
+          expected_image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/mcp-nats:${chart_version}"
+          if [[ "${server_version}" != "${chart_version}" ]]; then
+            echo "server.json version (${server_version}) must match Chart.yaml version (${chart_version})" >&2
+            exit 1
+          fi
+          if [[ "${server_image}" != "${expected_image}" ]]; then
+            echo "server.json OCI identifier (${server_image}) must be ${expected_image}" >&2
+            exit 1
+          fi
+
+          go_version="$(awk -F'"' '/^[[:space:]]*Version = /{print $2}' cmd/mcp-nats/main.go)"
+          if [[ "${go_version}" != "${chart_version}" ]]; then
+            echo "cmd/mcp-nats Version (${go_version}) must match Chart.yaml version (${chart_version})" >&2
+            exit 1
+          fi
+
+          values_tag="$(awk '/^[[:space:]]*tag:/{print $2; exit}' deploy/charts/mcp-nats/values.yaml | tr -d '"')"
+          if [[ "${values_tag}" != "${chart_version}" ]]; then
+            echo "values.yaml image.tag (${values_tag}) must match Chart.yaml version (${chart_version})" >&2
+            exit 1
+          fi
+
           owner_lc="${GITHUB_REPOSITORY_OWNER,,}"
           image="ghcr.io/${owner_lc}/mcp-nats"
           chart_ref="ghcr.io/${owner_lc}/charts/mcp-nats"
@@ -83,6 +114,38 @@ jobs:
             echo "publish=${publish}"
             echo "owner_lc=${owner_lc}"
           } >> "${GITHUB_OUTPUT}"
+
+      - name: Validate server.json against the MCP Registry schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/mcp-schema-venv
+          /tmp/mcp-schema-venv/bin/pip install --quiet jsonschema
+          curl --fail --location --silent --show-error \
+            --output /tmp/server.schema.json \
+            https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json
+          /tmp/mcp-schema-venv/bin/python - <<'PY'
+          import json
+          from jsonschema import Draft7Validator
+
+          with open("server.json", encoding="utf-8") as fh:
+              server = json.load(fh)
+          with open("/tmp/server.schema.json", encoding="utf-8") as fh:
+              schema = json.load(fh)
+
+          description = server.get("description", "")
+          if not description or len(description) > 100:
+              raise SystemExit(f"server.json description must be 1-100 characters, got {len(description)}")
+
+          validator = Draft7Validator(schema)
+          errors = sorted(validator.iter_errors(server), key=lambda err: list(err.path))
+          if errors:
+              for err in errors:
+                  path = ".".join(str(part) for part in err.path) or "<root>"
+                  print(f"{path}: {err.message}")
+              raise SystemExit(1)
+          print("server.json is valid against the 2025-12-11 schema")
+          PY
 
       - name: Summary
         run: |
@@ -130,6 +193,7 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.prepare.outputs.chart_version }}
+            io.modelcontextprotocol.server.name=io.github.sinadarbouy/mcp-nats
 
       - name: Build and push image
         id: build
@@ -248,3 +312,124 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  mcp-registry:
+    needs:
+      - prepare
+      - image
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.41
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Wait for the published GHCR image
+        env:
+          IMAGE: ${{ needs.prepare.outputs.image }}
+          VERSION: ${{ needs.prepare.outputs.chart_version }}
+        run: |
+          set -euo pipefail
+          ref="${IMAGE}:${VERSION}"
+          for attempt in $(seq 1 20); do
+            if docker manifest inspect "${ref}" >/dev/null 2>&1; then
+              echo "Found ${ref}"
+              exit 0
+            fi
+            echo "Waiting for ${ref} (${attempt}/20)"
+            sleep 15
+          done
+          echo "Timed out waiting for ${ref}" >&2
+          exit 1
+
+      - name: Set server.json version and OCI image tag from the release tag
+        env:
+          VERSION: ${{ needs.prepare.outputs.chart_version }}
+          IMAGE: ${{ needs.prepare.outputs.image }}
+        run: |
+          set -euo pipefail
+          jq --arg v "${VERSION}" --arg img "${IMAGE}:${VERSION}" \
+            '.version = $v | .packages[0].identifier = $img' \
+            server.json > server.tmp
+          mv server.tmp server.json
+          jq '{name, version, identifier: .packages[0].identifier}' server.json
+
+      - name: Validate server.json against the MCP Registry schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/mcp-schema-venv
+          /tmp/mcp-schema-venv/bin/pip install --quiet jsonschema
+          curl --fail --location --silent --show-error \
+            --output /tmp/server.schema.json \
+            https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json
+          /tmp/mcp-schema-venv/bin/python - <<'PY'
+          import json
+          from jsonschema import Draft7Validator
+
+          with open("server.json", encoding="utf-8") as fh:
+              server = json.load(fh)
+          with open("/tmp/server.schema.json", encoding="utf-8") as fh:
+              schema = json.load(fh)
+
+          validator = Draft7Validator(schema)
+          errors = sorted(validator.iter_errors(server), key=lambda err: list(err.path))
+          if errors:
+              for err in errors:
+                  path = ".".join(str(part) for part in err.path) or "<root>"
+                  print(f"{path}: {err.message}")
+              raise SystemExit(1)
+          print("server.json is valid against the 2025-12-11 schema")
+          PY
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Authenticate to MCP Registry
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish server to MCP Registry
+        run: ./mcp-publisher publish
+
+      - name: Summary
+        env:
+          VERSION: ${{ needs.prepare.outputs.chart_version }}
+        run: |
+          {
+            echo "## MCP Registry"
+            echo "- server: \`io.github.sinadarbouy/mcp-nats\`"
+            echo "- version: \`${VERSION}\`"
+            echo "- image: \`ghcr.io/sinadarbouy/mcp-nats:${VERSION}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"

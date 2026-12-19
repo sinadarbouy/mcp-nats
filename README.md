@@ -128,6 +128,20 @@ cosign verify ghcr.io/sinadarbouy/mcp-nats:0.1.4 \
 
 Historical tags published before signing was added can be signed from **Actions → sign-image** (run from `main`).
 
+### Official MCP Registry
+
+This server is published to the [Official MCP Registry](https://registry.modelcontextprotocol.io/) as `io.github.sinadarbouy/mcp-nats`. Metadata lives in [`server.json`](server.json).
+
+Keep `server.json`'s `version` and OCI image tag (`ghcr.io/sinadarbouy/mcp-nats:<version>`) in sync with the other release version files:
+
+- `cmd/mcp-nats/main.go` (`Version`)
+- `deploy/charts/mcp-nats/Chart.yaml` (`version` and `appVersion`)
+- `deploy/charts/mcp-nats/values.yaml` (`image.tag`)
+
+The release workflow checks that those values match on pull requests. On a `v*` tag it rewrites `server.json` to the tag version (without the leading `v`), validates it against the `2025-12-11` schema, and publishes with GitHub Actions OIDC after the GHCR image is pushed.
+
+The published image carries the ownership label `io.modelcontextprotocol.server.name=io.github.sinadarbouy/mcp-nats`.
+
 ### Tilt Integration Test (Docker Desktop Kubernetes)
 Use Tilt to deploy both official NATS and the local `mcp-nats` chart for end-to-end auth testing.
 

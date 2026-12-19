@@ -1,0 +1,116 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.sinadarbouy/mcp-nats",
+  "title": "NATS",
+  "description": "MCP server for NATS messaging, JetStream, Key-Value, and Object Store.",
+  "version": "0.1.4",
+  "websiteUrl": "https://github.com/sinadarbouy/mcp-nats",
+  "repository": {
+    "url": "https://github.com/sinadarbouy/mcp-nats",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/sinadarbouy/mcp-nats:0.1.4",
+      "runtimeHint": "docker",
+      "transport": {
+        "type": "stdio"
+      },
+      "runtimeArguments": [
+        {
+          "type": "positional",
+          "value": "-i",
+          "description": "Keep STDIN open for MCP stdio transport"
+        },
+        {
+          "type": "positional",
+          "value": "--rm",
+          "description": "Remove the container after it exits"
+        },
+        {
+          "type": "positional",
+          "value": "--init",
+          "description": "Use an init process to reap child NATS CLI processes"
+        }
+      ],
+      "packageArguments": [
+        {
+          "type": "named",
+          "name": "--transport",
+          "value": "stdio",
+          "description": "Run the MCP server over stdio"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "NATS_URL",
+          "description": "NATS server URL, for example nats://localhost:4222 or tls://localhost:4222",
+          "isRequired": true,
+          "placeholder": "nats://localhost:4222"
+        },
+        {
+          "name": "NATS_NO_AUTHENTICATION",
+          "description": "Set to true to allow anonymous connections without credentials",
+          "format": "boolean",
+          "choices": ["true", "false"],
+          "default": "false"
+        },
+        {
+          "name": "NATS_USER",
+          "description": "NATS username or token for user/password authentication"
+        },
+        {
+          "name": "NATS_PASSWORD",
+          "description": "NATS password for user/password authentication",
+          "isSecret": true
+        },
+        {
+          "name": "NATS_NKEY",
+          "description": "Path to an NKey seed file",
+          "format": "filepath",
+          "isSecret": true
+        },
+        {
+          "name": "NATS_CERT",
+          "description": "Path to a TLS client certificate; must be set together with NATS_KEY",
+          "format": "filepath"
+        },
+        {
+          "name": "NATS_KEY",
+          "description": "Path to a TLS client private key; must be set together with NATS_CERT",
+          "format": "filepath",
+          "isSecret": true
+        },
+        {
+          "name": "NATS_CA",
+          "description": "Path to a TLS CA chain",
+          "format": "filepath"
+        },
+        {
+          "name": "NATS_TLS_FIRST",
+          "description": "Set to true to perform the TLS handshake before expecting the server greeting",
+          "format": "boolean",
+          "choices": ["true", "false", "1", "yes"],
+          "default": "false"
+        },
+        {
+          "name": "NATS_SYS_CREDS",
+          "description": "Base64-encoded NATS credentials for the SYS account. Additional accounts use NATS_<ACCOUNT>_CREDS, for example NATS_A_CREDS.",
+          "isSecret": true
+        },
+        {
+          "name": "NATS_A_CREDS",
+          "description": "Base64-encoded NATS credentials for the A account. Additional accounts use NATS_<ACCOUNT>_CREDS.",
+          "isSecret": true
+        },
+        {
+          "name": "MCP_NATS_READ_ONLY",
+          "description": "Set to true, 1, or yes to omit mutating MCP tools",
+          "choices": ["true", "false", "1", "yes"],
+          "default": "false"
+        }
+      ]
+    }
+  ]
+}
