@@ -167,12 +167,17 @@ Auth smoke test:
 ## Configuration
 
 ### Environment Variables
-- `NATS_URL`: The URL of your NATS server (e.g., `localhost:4222`)
+- `NATS_URL`: The URL of your NATS server (e.g., `localhost:4222` or `tls://localhost:4222`)
 - `NATS_<ACCOUNT>_CREDS`: Base64 encoded NATS credentials for each account
   - Example: `NATS_SYS_CREDS`, `NATS_A_CREDS`
 - `NATS_NO_AUTHENTICATION`: Set to "true" to enable anonymous connections (no credentials required)
 - `NATS_USER`: Username or token for user/password authentication
 - `NATS_PASSWORD`: Password for user/password authentication
+- `NATS_NKEY`: Path to an NKey seed file
+- `NATS_CERT`: Path to a TLS client certificate; must be set together with `NATS_KEY`
+- `NATS_KEY`: Path to a TLS client private key; must be set together with `NATS_CERT`
+- `NATS_CA`: Path to a TLS CA chain
+- `NATS_TLS_FIRST`: Set to `true` to perform the TLS handshake first
 
 ### Command Line Flags
 - `--transport`: Transport type (stdio, sse, or streamable-http), default: streamable-http
@@ -184,6 +189,11 @@ Auth smoke test:
 - `--no-authentication`: Allow anonymous connections without credentials
 - `--user`: NATS username or token (can also be set via NATS_USER env var)
 - `--password`: NATS password (can also be set via NATS_PASSWORD env var)
+- `--nkey`: NATS NKey file (can also be set via NATS_NKEY env var)
+- `--tlscert`: TLS client certificate (can also be set via NATS_CERT env var)
+- `--tlskey`: TLS client private key (can also be set via NATS_KEY env var)
+- `--tlsca`: TLS CA chain (can also be set via NATS_CA env var)
+- `--tlsfirst`: Perform the TLS handshake before expecting the server greeting
 - `--read-only`: Omit mutating MCP tools; default from `MCP_NATS_READ_ONLY` (`true`/`1`/`yes`)
 
 `kv_watch`, `object_watch`, and `subscribe` collect updates for a bounded window and then return. Pass `timeout` as a Go duration such as `5s` (default `5s`, maximum `60s`). `request` waits up to `reply_timeout` (default `300ms`, maximum `60s`). `consumer_next` waits up to `wait` (default `5s`, maximum `60s`).
@@ -202,7 +212,7 @@ Default probes and `lifecycle.preStop` are documented in [deploy/charts/mcp-nats
 
 ### Authentication Methods
 
-The MCP NATS server supports three authentication methods:
+The MCP NATS server supports these authentication methods:
 
 1. **Credentials-based Authentication** (default): Uses NATS credentials files
    - Set `NATS_<ACCOUNT>_CREDS` environment variables
@@ -211,8 +221,13 @@ The MCP NATS server supports three authentication methods:
 2. **User/Password Authentication**: Uses username and password
    - Set `NATS_USER` and `NATS_PASSWORD` environment variables or use `--user` and `--password` flags
 
-3. **Anonymous Authentication**: No authentication required
+3. **NKey Authentication**: Uses an NKey seed file
+   - Set `NATS_NKEY` or use `--nkey`
+
+4. **Anonymous Authentication**: No authentication required
    - Set `NATS_NO_AUTHENTICATION=true` environment variable or use `--no-authentication` flag
+
+TLS client settings can be combined with any of these methods through `NATS_CERT`, `NATS_KEY`, `NATS_CA`, and `NATS_TLS_FIRST`.
 
 ### Example Usage
 ```sh

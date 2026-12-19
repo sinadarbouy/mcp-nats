@@ -38,6 +38,11 @@ type Config struct {
 	NoAuthentication bool
 	NATSUser         string
 	NATSPassword     string
+	NATSNkey         string
+	TLSCert          string
+	TLSKey           string
+	TLSCA            string
+	TLSFirst         bool
 	ReadOnly         bool
 }
 
@@ -56,6 +61,33 @@ func validateConfig(cfg *Config) error {
 		if !strings.HasPrefix(cfg.EndpointPath, "/") {
 			return fmt.Errorf("endpoint-path must start with '/'")
 		}
+	}
+	return nil
+}
+
+func validateNATSAuthFiles() error {
+	for _, item := range []struct{ env, path string }{
+		{"NATS_NKEY", strings.TrimSpace(os.Getenv("NATS_NKEY"))},
+		{"NATS_CERT", strings.TrimSpace(os.Getenv("NATS_CERT"))},
+		{"NATS_KEY", strings.TrimSpace(os.Getenv("NATS_KEY"))},
+		{"NATS_CA", strings.TrimSpace(os.Getenv("NATS_CA"))},
+	} {
+		if item.path == "" {
+			continue
+		}
+		info, err := os.Stat(item.path)
+		if err != nil {
+			return fmt.Errorf("%s %q: %w", item.env, item.path, err)
+		}
+		if info.IsDir() {
+			return fmt.Errorf("%s %q is a directory", item.env, item.path)
+		}
+	}
+
+	cert := strings.TrimSpace(os.Getenv("NATS_CERT"))
+	key := strings.TrimSpace(os.Getenv("NATS_KEY"))
+	if (cert == "") != (key == "") {
+		return fmt.Errorf("NATS_CERT and NATS_KEY must be set together")
 	}
 	return nil
 }
@@ -213,6 +245,35 @@ func run(ctx context.Context, cfg *Config) error {
 			return fmt.Errorf("failed to set NATS_PASSWORD env var: %w", err)
 		}
 	}
+	if cfg.NATSNkey != "" {
+		if err := os.Setenv("NATS_NKEY", cfg.NATSNkey); err != nil {
+			return fmt.Errorf("failed to set NATS_NKEY env var: %w", err)
+		}
+	}
+	if cfg.TLSCert != "" {
+		if err := os.Setenv("NATS_CERT", cfg.TLSCert); err != nil {
+			return fmt.Errorf("failed to set NATS_CERT env var: %w", err)
+		}
+	}
+	if cfg.TLSKey != "" {
+		if err := os.Setenv("NATS_KEY", cfg.TLSKey); err != nil {
+			return fmt.Errorf("failed to set NATS_KEY env var: %w", err)
+		}
+	}
+	if cfg.TLSCA != "" {
+		if err := os.Setenv("NATS_CA", cfg.TLSCA); err != nil {
+			return fmt.Errorf("failed to set NATS_CA env var: %w", err)
+		}
+	}
+	if cfg.TLSFirst {
+		if err := os.Setenv("NATS_TLS_FIRST", "true"); err != nil {
+			return fmt.Errorf("failed to set NATS_TLS_FIRST env var: %w", err)
+		}
+	}
+
+	if err := validateNATSAuthFiles(); err != nil {
+		return err
+	}
 
 	s, err := newServer(cfg.ReadOnly)
 	if err != nil {
@@ -280,6 +341,11 @@ func main() {
 	flag.BoolVar(&cfg.NoAuthentication, "no-authentication", false, "Allow anonymous connections without credentials")
 	flag.StringVar(&cfg.NATSUser, "user", "", "NATS username or token (can also be set via NATS_USER env var)")
 	flag.StringVar(&cfg.NATSPassword, "password", "", "NATS password (can also be set via NATS_PASSWORD env var)")
+	flag.StringVar(&cfg.NATSNkey, "nkey", "", "NATS NKey file (can also be set via NATS_NKEY env var)")
+	flag.StringVar(&cfg.TLSCert, "tlscert", "", "TLS public certificate (can also be set via NATS_CERT env var)")
+	flag.StringVar(&cfg.TLSKey, "tlskey", "", "TLS private key (can also be set via NATS_KEY env var)")
+	flag.StringVar(&cfg.TLSCA, "tlsca", "", "TLS certificate authority chain (can also be set via NATS_CA env var)")
+	flag.BoolVar(&cfg.TLSFirst, "tlsfirst", false, "Perform TLS handshake before expecting the server greeting")
 	flag.BoolVar(&cfg.ReadOnly, "read-only", envReadOnly(), "Omit mutating MCP tools; default from MCP_NATS_READ_ONLY (true/1/yes)")
 	flag.Parse()
 
