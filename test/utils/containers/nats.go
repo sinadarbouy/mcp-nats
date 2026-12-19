@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/docker/go-connections/nat"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 )
@@ -12,21 +11,21 @@ import (
 // NatsContainer represents a Nats test container
 type NatsContainer struct {
 	Container testcontainers.Container
-	Port      nat.Port
+	Port      string
 	Host      string
 }
 
 // NewNatsContainer creates and starts a new Nats container for testing
 func NewNatsContainer(ctx context.Context, t *testing.T) *NatsContainer {
 	t.Helper()
-	NatsPort := "4222/tcp"
+	const natsPort = "4222/tcp"
 	container, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
-			Image:        "nats:2.10.12",
-			ExposedPorts: []string{NatsPort},
+			Image:        "nats:2.15.4",
+			ExposedPorts: []string{natsPort},
 			WaitingFor: wait.ForAll(
 				wait.ForLog("Server is ready"),
-				wait.ForListeningPort(nat.Port(NatsPort)),
+				wait.ForListeningPort(natsPort),
 			),
 			AutoRemove: true,
 			Cmd:        []string{"-js"}, // Enable JetStream
@@ -37,7 +36,7 @@ func NewNatsContainer(ctx context.Context, t *testing.T) *NatsContainer {
 		t.Fatalf("failed to create Nats container: %v", err)
 	}
 
-	mappedPort, err := container.MappedPort(ctx, nat.Port(NatsPort))
+	mappedPort, err := container.MappedPort(ctx, natsPort)
 	if err != nil {
 		t.Fatalf("failed to get mapped port: %v", err)
 	}
@@ -49,7 +48,7 @@ func NewNatsContainer(ctx context.Context, t *testing.T) *NatsContainer {
 
 	return &NatsContainer{
 		Container: container,
-		Port:      mappedPort,
+		Port:      mappedPort.Port(),
 		Host:      host,
 	}
 }

@@ -2,7 +2,7 @@
 
 Helm chart for deploying the [mcp-nats](https://github.com/sinadarbouy/mcp-nats) MCP server on Kubernetes.
 
-**Requirements:** Kubernetes **1.25+** (see `Chart.yaml`) and **Helm 3**. OCI registry install and `Chart.yaml` dependencies need **Helm 3.8+** (OCI support).
+**Requirements:** Kubernetes **1.25+** (see `Chart.yaml`) and **Helm 3.8+** or **Helm 4**. OCI registry install and `Chart.yaml` dependencies need Helm OCI support.
 
 ## Install / upgrade / uninstall
 

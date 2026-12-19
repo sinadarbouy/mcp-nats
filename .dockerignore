@@ -21,6 +21,9 @@ build/
 vendor/
 go.work
 
+# Local NATS/NSC state
+nats/
+
 # Testing
 *_test.go
 **/test/
