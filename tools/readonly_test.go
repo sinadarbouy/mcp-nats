@@ -18,6 +18,7 @@ func TestIsMutatingTool_readOnlySafe(t *testing.T) {
 		"server_list",
 		"rtt",
 		"object_ls",
+		"subscribe",
 	}
 	for _, name := range safe {
 		if IsMutatingTool(name) {
