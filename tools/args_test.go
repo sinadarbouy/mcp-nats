@@ -27,6 +27,33 @@ func TestIntFromArgs(t *testing.T) {
 	if _, err := intFromArgs(map[string]interface{}{"count": "4"}, "count", 1); err == nil {
 		t.Fatal("expected integer type error")
 	}
+	if _, err := intFromArgs(map[string]interface{}{"count": 1.9}, "count", 1); err == nil {
+		t.Fatal("expected non-integral count error")
+	}
+}
+
+func TestBoolFromArgs(t *testing.T) {
+	t.Parallel()
+
+	got, err := boolFromArgs(map[string]interface{}{}, "raw")
+	if err != nil {
+		t.Fatalf("missing raw: %v", err)
+	}
+	if got {
+		t.Fatal("missing raw = true, want false")
+	}
+
+	got, err = boolFromArgs(map[string]interface{}{"raw": true}, "raw")
+	if err != nil {
+		t.Fatalf("bool raw: %v", err)
+	}
+	if !got {
+		t.Fatal("bool raw = false, want true")
+	}
+
+	if _, err := boolFromArgs(map[string]interface{}{"raw": "true"}, "raw"); err == nil {
+		t.Fatal("expected boolean type error")
+	}
 }
 
 func TestDurationFromArgs(t *testing.T) {
@@ -60,5 +87,8 @@ func TestClampCount(t *testing.T) {
 	}
 	if _, err := clampCount(101, 10, 100); err == nil {
 		t.Fatal("expected max count error")
+	}
+	if _, err := clampCount(-1, 10, 100); err == nil {
+		t.Fatal("expected negative count error")
 	}
 }

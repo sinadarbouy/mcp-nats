@@ -118,14 +118,19 @@ func (s *SubscribeTools) subscribeHandler() server.ToolHandlerFunc {
 			return nil, fmt.Errorf("failed to get NATS executor: %w", err)
 		}
 
+		raw, err := boolFromArgs(argsMap, "raw")
+		if err != nil {
+			return nil, err
+		}
+
 		cliArgs := []string{"subscribe", "--count", fmt.Sprintf("%d", count)}
 		if queue, ok := stringFromArgs(argsMap, "queue"); ok && queue != "" {
 			cliArgs = append(cliArgs, "--queue", queue)
 		}
-		if boolFromArgs(argsMap, "raw") {
+		if raw {
 			cliArgs = append(cliArgs, "--raw")
 		}
-		cliArgs = append(cliArgs, subject)
+		cliArgs = append(cliArgs, "--", subject)
 
 		output, err := executor.ExecuteWatch(ctx, timeout, cliArgs...)
 		if err != nil {

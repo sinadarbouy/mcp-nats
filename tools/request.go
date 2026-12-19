@@ -54,7 +54,7 @@ func (r *RequestTools) GetTools() []Tool {
 							},
 							"body": map[string]interface{}{
 								"type":        "string",
-								"description": "Request body. Supports the same Go templates as nats request",
+								"description": "Request body. Supports Go templates with {{.Count}}, {{.TimeStamp}}, {{.Unix}}, {{.UnixNano}}, {{.Time}}, {{.ID}}, and {{ Random min max }}",
 							},
 							"header": map[string]interface{}{
 								"type":        "array",
@@ -122,7 +122,10 @@ func (r *RequestTools) requestHandler() server.ToolHandlerFunc {
 			return nil, fmt.Errorf("failed to get NATS executor: %w", err)
 		}
 
-		body, _ := stringFromArgs(argsMap, "body")
+		body, ok := stringFromArgs(argsMap, "body")
+		if argsMap["body"] != nil && !ok {
+			return nil, fmt.Errorf("body must be a string")
+		}
 		count, err := intFromArgs(argsMap, "count", defaultRequestCount)
 		if err != nil {
 			return nil, err
@@ -147,8 +150,16 @@ func (r *RequestTools) requestHandler() server.ToolHandlerFunc {
 		if err != nil {
 			return nil, err
 		}
+		wait, err := requestWaitTimeout(replyTimeout, replies)
+		if err != nil {
+			return nil, err
+		}
 
 		headers, err := stringSliceFromArgs(argsMap, "header")
+		if err != nil {
+			return nil, err
+		}
+		raw, err := boolFromArgs(argsMap, "raw")
 		if err != nil {
 			return nil, err
 		}
@@ -181,13 +192,14 @@ func (r *RequestTools) requestHandler() server.ToolHandlerFunc {
 			for _, header := range headers {
 				cliArgs = append(cliArgs, "--header", header)
 			}
-			if boolFromArgs(argsMap, "raw") {
+			if raw {
 				cliArgs = append(cliArgs, "--raw")
 			}
 			// nats request has no stdin flag; the body is a positional argument.
-			cliArgs = append(cliArgs, subject, msgBuilder.String())
+			// "--" keeps subject/body from being parsed as CLI flags such as --translate.
+			cliArgs = append(cliArgs, "--", subject, msgBuilder.String())
 
-			output, err := executor.ExecuteWatch(ctx, requestWaitTimeout(replyTimeout, replies), cliArgs...)
+			output, err := executor.ExecuteTimeout(ctx, wait, cliArgs...)
 			if err != nil {
 				return nil, fmt.Errorf("failed to send request: %w", err)
 			}
@@ -198,17 +210,21 @@ func (r *RequestTools) requestHandler() server.ToolHandlerFunc {
 	}
 }
 
-func requestWaitTimeout(replyTimeout time.Duration, replies int) time.Duration {
+func requestWaitTimeout(replyTimeout time.Duration, replies int) (time.Duration, error) {
 	n := replies
 	if n <= 0 {
 		n = 1
 	}
-	wait := replyTimeout*time.Duration(n) + time.Second
+	cliWait := replyTimeout * time.Duration(n)
+	if cliWait > common.MaxWatchTimeout {
+		return 0, fmt.Errorf("request wait %s exceeds maximum %s", cliWait, common.MaxWatchTimeout)
+	}
+	wait := cliWait + time.Second
 	if wait > common.MaxWatchTimeout {
-		return common.MaxWatchTimeout
+		wait = common.MaxWatchTimeout
 	}
 	if wait < time.Second {
-		return time.Second
+		wait = time.Second
 	}
-	return wait
+	return wait, nil
 }

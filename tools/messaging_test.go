@@ -68,7 +68,41 @@ func TestSubscribeHandler_timeoutOverMax(t *testing.T) {
 	}
 }
 
+func TestRequestHandler_nonStringBody(t *testing.T) {
+	t.Setenv("NATS_NO_AUTHENTICATION", "true")
+	tools := NewRequestTools(&NATSServerTools{executors: make(map[string]*common.NATSExecutor)})
+	_, err := tools.requestHandler()(context.Background(), mcp.CallToolRequest{
+		Params: mcp.CallToolParams{Arguments: map[string]any{
+			"subject": "svc.echo",
+			"body":    12.0,
+		}},
+	})
+	if err == nil {
+		t.Fatal("expected non-string body error")
+	}
+}
+
+func TestRequestWaitTimeout_rejectsCLIWaitOverMax(t *testing.T) {
+	if _, err := requestWaitTimeout(7*time.Second, 10); err == nil {
+		t.Fatal("expected request wait over max error")
+	}
+	got, err := requestWaitTimeout(300*time.Millisecond, 1)
+	if err != nil {
+		t.Fatalf("default wait: %v", err)
+	}
+	if got != 1300*time.Millisecond {
+		t.Fatalf("default wait = %s, want 1.3s", got)
+	}
+}
+
+func TestGenerateRandomString_invalidBounds(t *testing.T) {
+	if _, err := generateRandomString(5, 1); err == nil {
+		t.Fatal("expected invalid Random bounds error")
+	}
+}
+
 func TestReadOnlyOmitsRequestKeepsSubscribe(t *testing.T) {
+	logger.Initialize(logger.Config{Level: logger.LevelError})
 	n, err := NewNATSServerTools()
 	if err != nil {
 		t.Fatalf("NewNATSServerTools: %v", err)
@@ -193,8 +227,26 @@ func TestRequestAndSubscribeIntegration(t *testing.T) {
 			"reply_timeout": "300ms",
 		}},
 	})
-	if err == nil && (noReply == nil || !strings.Contains(strings.ToLower(toolText(t, noReply)), "no")) {
-		t.Fatalf("expected no-responder failure, result=%v err=%v", noReply, err)
+	if err != nil {
+		t.Fatalf("request to missing responder: %v", err)
+	}
+	if !strings.Contains(strings.ToLower(toolText(t, noReply)), "no responder") {
+		t.Fatalf("expected no-responder output, got %q", toolText(t, noReply))
+	}
+
+	injected, err := natsTools.RequestTools().(*RequestTools).requestHandler()(callCtx, mcp.CallToolRequest{
+		Params: mcp.CallToolParams{Arguments: map[string]any{
+			"subject":       "svc.echo",
+			"body":          "--translate=id",
+			"raw":           true,
+			"reply_timeout": "2s",
+		}},
+	})
+	if err != nil {
+		t.Fatalf("request with flag-like body: %v", err)
+	}
+	if strings.Contains(toolText(t, injected), "uid=") {
+		t.Fatalf("request body was parsed as --translate: %q", toolText(t, injected))
 	}
 }
 
