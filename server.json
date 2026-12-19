@@ -1,0 +1,137 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.sinadarbouy/mcp-nats",
+  "title": "NATS",
+  "description": "MCP server for NATS messaging, JetStream, Key-Value, and Object Store.",
+  "version": "0.1.4",
+  "websiteUrl": "https://github.com/sinadarbouy/mcp-nats",
+  "repository": {
+    "url": "https://github.com/sinadarbouy/mcp-nats",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/sinadarbouy/mcp-nats:0.1.4",
+      "runtimeHint": "docker",
+      "transport": {
+        "type": "stdio"
+      },
+      "runtimeArguments": [
+        {
+          "type": "positional",
+          "value": "-i",
+          "description": "Keep STDIN open for MCP stdio transport"
+        },
+        {
+          "type": "positional",
+          "value": "--rm",
+          "description": "Remove the container after it exits"
+        },
+        {
+          "type": "positional",
+          "value": "--init",
+          "description": "Use an init process to reap child NATS CLI processes"
+        },
+        {
+          "type": "named",
+          "name": "--mount",
+          "value": "type=bind,src={source_path},dst={target_path},readonly",
+          "description": "Mount an NKey seed or TLS file into the container. Set the matching NATS_NKEY, NATS_CERT, NATS_KEY, or NATS_CA value to target_path.",
+          "isRepeated": true,
+          "variables": {
+            "source_path": {
+              "description": "Host path to the NKey seed, TLS certificate, private key, or CA file",
+              "format": "filepath",
+              "isRequired": true
+            },
+            "target_path": {
+              "description": "Path inside the container; use this same path in the matching NATS_* environment variable",
+              "format": "filepath",
+              "isRequired": true,
+              "default": "/creds/file"
+            }
+          }
+        }
+      ],
+      "packageArguments": [
+        {
+          "type": "named",
+          "name": "--transport",
+          "value": "stdio",
+          "description": "Run the MCP server over stdio"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "NATS_URL",
+          "description": "NATS server URL, for example nats://localhost:4222 or tls://localhost:4222",
+          "isRequired": true,
+          "placeholder": "nats://localhost:4222"
+        },
+        {
+          "name": "NATS_NO_AUTHENTICATION",
+          "description": "Set to true to allow anonymous connections without credentials",
+          "format": "boolean",
+          "choices": ["true", "false"],
+          "default": "false"
+        },
+        {
+          "name": "NATS_USER",
+          "description": "NATS username or token for user/password authentication"
+        },
+        {
+          "name": "NATS_PASSWORD",
+          "description": "NATS password for user/password authentication",
+          "isSecret": true
+        },
+        {
+          "name": "NATS_NKEY",
+          "description": "Container path to an NKey seed file; mount the host file into the container first",
+          "format": "filepath",
+          "isSecret": true
+        },
+        {
+          "name": "NATS_CERT",
+          "description": "Container path to a TLS client certificate; must be set together with NATS_KEY and mounted into the container",
+          "format": "filepath"
+        },
+        {
+          "name": "NATS_KEY",
+          "description": "Container path to a TLS client private key; must be set together with NATS_CERT and mounted into the container",
+          "format": "filepath",
+          "isSecret": true
+        },
+        {
+          "name": "NATS_CA",
+          "description": "Container path to a TLS CA chain; mount the host file into the container first",
+          "format": "filepath"
+        },
+        {
+          "name": "NATS_TLS_FIRST",
+          "description": "Set to true to perform the TLS handshake before expecting the server greeting",
+          "format": "boolean",
+          "choices": ["true", "false"],
+          "default": "false"
+        },
+        {
+          "name": "NATS_SYS_CREDS",
+          "description": "Base64-encoded NATS credentials for the SYS account. Additional accounts use NATS_<ACCOUNT>_CREDS, for example NATS_A_CREDS.",
+          "isSecret": true
+        },
+        {
+          "name": "NATS_A_CREDS",
+          "description": "Base64-encoded NATS credentials for the A account. Additional accounts use NATS_<ACCOUNT>_CREDS.",
+          "isSecret": true
+        },
+        {
+          "name": "MCP_NATS_READ_ONLY",
+          "description": "Set to true to omit mutating MCP tools",
+          "format": "boolean",
+          "choices": ["true", "false"],
+          "default": "false"
+        }
+      ]
+    }
+  ]
+}
