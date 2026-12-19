@@ -24,9 +24,16 @@ func requiredStringFromArgs(args map[string]interface{}, key string) (string, er
 	return value, nil
 }
 
-func boolFromArgs(args map[string]interface{}, key string) bool {
-	value, _ := args[key].(bool)
-	return value
+func boolFromArgs(args map[string]interface{}, key string) (bool, error) {
+	raw, ok := args[key]
+	if !ok || raw == nil {
+		return false, nil
+	}
+	value, ok := raw.(bool)
+	if !ok {
+		return false, fmt.Errorf("%s must be a boolean", key)
+	}
+	return value, nil
 }
 
 func intFromArgs(args map[string]interface{}, key string, fallback int) (int, error) {
@@ -36,6 +43,9 @@ func intFromArgs(args map[string]interface{}, key string, fallback int) (int, er
 	}
 	switch value := raw.(type) {
 	case float64:
+		if value != float64(int(value)) {
+			return 0, fmt.Errorf("%s must be an integer", key)
+		}
 		return int(value), nil
 	case int:
 		return value, nil
