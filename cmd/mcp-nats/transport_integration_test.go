@@ -43,8 +43,7 @@ func exeSuffix() string {
 }
 
 func natsURLFromContainer(c *containers.NatsContainer) string {
-	// c.Port is docker/nat.Port; String() includes "/tcp" which breaks nats URLs.
-	return fmt.Sprintf("nats://%s:%s", c.Host, c.Port.Port())
+	return fmt.Sprintf("nats://%s:%s", c.Host, c.Port)
 }
 
 func waitHTTPStatus(t *testing.T, url string, want int, d time.Duration) {

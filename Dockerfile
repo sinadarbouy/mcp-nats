@@ -1,5 +1,5 @@
 # Build stage
-FROM --platform=$BUILDPLATFORM golang:1.25-bookworm AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie AS builder
 
 # Set the working directory
 WORKDIR /app
@@ -26,13 +26,13 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -a -installsuff
 # go install emits $GOPATH/bin/${GOOS}_${GOARCH}/nats when cross-compiling, else $GOPATH/bin/nats.
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go install github.com/nats-io/natscli/nats@latest && \
     if [ -f "/go/bin/${TARGETOS}_${TARGETARCH}/nats" ]; then \
-      cp "/go/bin/${TARGETOS}_${TARGETARCH}/nats" /app/nats; \
+      cp "/go/bin/${TARGETOS}_${TARGETARCH}/nats" /nats-cli; \
     else \
-      cp /go/bin/nats /app/nats; \
+      cp /go/bin/nats /nats-cli; \
     fi
 
 # Final stage
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 # Create a non-root user
 RUN useradd -r -u 1000 -m mcp-nats
@@ -42,7 +42,7 @@ WORKDIR /app
 
 # Copy the binary from the builder stage
 COPY --from=builder --chown=1000:1000 /app/mcp-nats /app/
-COPY --from=builder --chown=1000:1000 /app/nats /usr/local/bin/nats
+COPY --from=builder --chown=1000:1000 /nats-cli /usr/local/bin/nats
 
 # Use the non-root user
 USER mcp-nats
