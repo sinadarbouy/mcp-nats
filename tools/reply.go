@@ -106,8 +106,14 @@ func (r *ReplyTools) replyHandler() server.ToolHandlerFunc {
 			return nil, err
 		}
 
-		echo := boolFromArgs(argsMap, "echo")
-		body, _ := stringFromArgs(argsMap, "body")
+		echo, err := boolFromArgs(argsMap, "echo")
+		if err != nil {
+			return nil, err
+		}
+		body, ok := stringFromArgs(argsMap, "body")
+		if argsMap["body"] != nil && !ok {
+			return nil, fmt.Errorf("body must be a string")
+		}
 		if !echo && body == "" {
 			return nil, fmt.Errorf("body or echo is required")
 		}
@@ -144,7 +150,7 @@ func (r *ReplyTools) replyHandler() server.ToolHandlerFunc {
 		for _, header := range headers {
 			cliArgs = append(cliArgs, "--header", header)
 		}
-		cliArgs = append(cliArgs, subject)
+		cliArgs = append(cliArgs, "--", subject)
 		if !echo {
 			cliArgs = append(cliArgs, body)
 		}

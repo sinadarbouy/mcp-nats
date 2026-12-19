@@ -238,7 +238,10 @@ func (c *ConsumerTools) consumerAddHandler() server.ToolHandlerFunc {
 		cliArgs := []string{"consumer", "add", stream, consumer, "--defaults"}
 		pull := true
 		if _, ok := argsMap["pull"]; ok {
-			pull = boolFromArgs(argsMap, "pull")
+			pull, err = boolFromArgs(argsMap, "pull")
+			if err != nil {
+				return nil, err
+			}
 		}
 		if pull {
 			cliArgs = append(cliArgs, "--pull")
@@ -381,12 +384,19 @@ func (c *ConsumerTools) consumerNextHandler() server.ToolHandlerFunc {
 		cliArgs := []string{"consumer", "next", stream, consumer, "--count", fmt.Sprintf("%d", count), "--wait", wait.String()}
 		ack := true
 		if _, ok := argsMap["ack"]; ok {
-			ack = boolFromArgs(argsMap, "ack")
+			ack, err = boolFromArgs(argsMap, "ack")
+			if err != nil {
+				return nil, err
+			}
 		}
 		if !ack {
 			cliArgs = append(cliArgs, "--no-ack")
 		}
-		if boolFromArgs(argsMap, "raw") {
+		raw, err := boolFromArgs(argsMap, "raw")
+		if err != nil {
+			return nil, err
+		}
+		if raw {
 			cliArgs = append(cliArgs, "--raw")
 		}
 

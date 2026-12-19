@@ -143,4 +143,12 @@ func TestRedactNATSArgs(t *testing.T) {
 	if !strings.Contains(got, "--password ***") {
 		t.Fatalf("redacted command = %q, want --password ***", got)
 	}
+
+	got = redactNATSArgs([]string{"-s", "nats://localhost:4222", "request", "--replies", "1", "--", "svc.echo", "secret-body"})
+	if strings.Contains(got, "secret-body") {
+		t.Fatalf("request body leaked in %q", got)
+	}
+	if !strings.Contains(got, "-- svc.echo ***") {
+		t.Fatalf("redacted request = %q, want body ***", got)
+	}
 }
