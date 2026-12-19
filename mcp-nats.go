@@ -151,17 +151,14 @@ var ExtractNatsInfoFromEnv server.StdioContextFunc = func(ctx context.Context) c
 }
 
 func withAuthContext(ctx context.Context, natsURL, credsError string) context.Context {
-	noAuth := os.Getenv("NATS_NO_AUTHENTICATION") == "true"
-	user, password := common.GetUserPassFromEnv()
-	nkey := common.GetNKeyFromEnv()
-
-	switch {
-	case noAuth:
+	switch common.GetAuthStrategy() {
+	case "anonymous":
 		return WithNatsAuthConfig(WithNatsURL(ctx, natsURL), common.NewAnonymousAuthStrategy())
-	case user != "" && password != "":
+	case "userpass":
+		user, password := common.GetUserPassFromEnv()
 		return WithNatsAuthConfig(WithNatsURL(ctx, natsURL), common.NewUserPassAuthStrategy(user, password))
-	case nkey != "":
-		return WithNatsAuthConfig(WithNatsURL(ctx, natsURL), common.NewNKeyAuthStrategy(nkey))
+	case "nkey":
+		return WithNatsAuthConfig(WithNatsURL(ctx, natsURL), common.NewNKeyAuthStrategy(common.GetNKeyFromEnv()))
 	default:
 		creds, err := common.GetCredsFromEnv()
 		if err != nil {

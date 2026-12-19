@@ -1,3 +1,9 @@
+{{- if and .Values.nats.nkey .Values.nats.noAuthentication }}
+{{- fail "nats.nkey requires nats.noAuthentication=false" }}
+{{- end }}
+{{- if or (and .Values.nats.tls.cert (not .Values.nats.tls.key)) (and .Values.nats.tls.key (not .Values.nats.tls.cert)) }}
+{{- fail "nats.tls.cert and nats.tls.key must be set together" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

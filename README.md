@@ -174,8 +174,8 @@ Auth smoke test:
 - `NATS_USER`: Username or token for user/password authentication
 - `NATS_PASSWORD`: Password for user/password authentication
 - `NATS_NKEY`: Path to an NKey seed file
-- `NATS_CERT`: Path to a TLS client certificate
-- `NATS_KEY`: Path to a TLS client private key
+- `NATS_CERT`: Path to a TLS client certificate; must be set together with `NATS_KEY`
+- `NATS_KEY`: Path to a TLS client private key; must be set together with `NATS_CERT`
 - `NATS_CA`: Path to a TLS CA chain
 - `NATS_TLS_FIRST`: Set to `true` to perform the TLS handshake first
 

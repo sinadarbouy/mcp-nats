@@ -85,7 +85,7 @@ Helm resolves `name: mcp-nats` against that OCI repository (chart URL becomes `o
 |------|-------------|--------|
 | Image | `image.repository`, `image.tag`, `image.registry`, `image.pullPolicy` | Default is **`ghcr.io/sinadarbouy/mcp-nats`**; `tag` defaults to chart `appVersion` when empty. |
 | MCP HTTP | `server.transport`, `server.address`, `server.endpointPath`, `server.readOnly`, `containerPort`, `service.*` | Default transport is `streamable-http` on port **8000**, path **`/mcp`**. Set `server.readOnly=true` to pass `--read-only`. HTTP transports also serve Prometheus metrics at **`/metrics`**. |
-| NATS | `nats.url`, `nats.noAuthentication`, `nats.nkey`, `nats.tls.*` | Sets `NATS_URL` and `NATS_NO_AUTHENTICATION` on the pod. `nats.nkey` and `nats.tls.cert` / `key` / `ca` are file paths; mount those files with `volumes` and `volumeMounts`. |
+| NATS | `nats.url`, `nats.noAuthentication`, `nats.nkey`, `nats.tls.*` | Sets `NATS_URL` and `NATS_NO_AUTHENTICATION` on the pod. `nats.nkey` requires `nats.noAuthentication=false`. `nats.nkey` and `nats.tls.cert` / `key` / `ca` are file paths; mount those files with `volumes` and `volumeMounts`. `nats.tls.cert` and `nats.tls.key` must be set together. |
 | User/password auth | `auth.existingSecret`, `auth.createSecret` / `auth.secretData` | When `nats.noAuthentication` is `false`, use an existing Secret or let the chart create one. |
 | Credential env from Secrets | `auth.extraSecretEnv` | Adds env vars from Secret keys (for example `NATS_SYS_CREDS` / `NATS_A_CREDS` as **base64-encoded** `.creds` file contents—see the application [README](../../README.md)). |
 | Pod extras | `podAnnotations`, `podLabels`, `command`, `args`, `extraArgs`, `env`, `envFrom`, `volumeMounts`, `volumes` | Use `podAnnotations` for Vault Agent Injector (see below). A writable **`/tmp`** `emptyDir` is included by default for NATS credential temp files when the root filesystem is read-only. |
@@ -120,6 +120,15 @@ Anonymous NATS (no credentials):
 helm install mcp-nats ./deploy/charts/mcp-nats \
   --set nats.url=nats://nats.default.svc:4222 \
   --set nats.noAuthentication=true
+```
+
+NKey NATS with a mounted seed file:
+
+```sh
+helm install mcp-nats ./deploy/charts/mcp-nats \
+  --set nats.url=tls://nats.default.svc:4222 \
+  --set nats.noAuthentication=false \
+  --set nats.nkey=/etc/nats/nkey/user.nk
 ```
 
 User/password NATS with an existing Kubernetes Secret:

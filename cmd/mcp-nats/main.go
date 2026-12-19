@@ -65,6 +65,33 @@ func validateConfig(cfg *Config) error {
 	return nil
 }
 
+func validateNATSAuthFiles() error {
+	for _, item := range []struct{ env, path string }{
+		{"NATS_NKEY", strings.TrimSpace(os.Getenv("NATS_NKEY"))},
+		{"NATS_CERT", strings.TrimSpace(os.Getenv("NATS_CERT"))},
+		{"NATS_KEY", strings.TrimSpace(os.Getenv("NATS_KEY"))},
+		{"NATS_CA", strings.TrimSpace(os.Getenv("NATS_CA"))},
+	} {
+		if item.path == "" {
+			continue
+		}
+		info, err := os.Stat(item.path)
+		if err != nil {
+			return fmt.Errorf("%s %q: %w", item.env, item.path, err)
+		}
+		if info.IsDir() {
+			return fmt.Errorf("%s %q is a directory", item.env, item.path)
+		}
+	}
+
+	cert := strings.TrimSpace(os.Getenv("NATS_CERT"))
+	key := strings.TrimSpace(os.Getenv("NATS_KEY"))
+	if (cert == "") != (key == "") {
+		return fmt.Errorf("NATS_CERT and NATS_KEY must be set together")
+	}
+	return nil
+}
+
 type httpServer interface {
 	Start(addr string) error
 	Shutdown(ctx context.Context) error
@@ -242,6 +269,10 @@ func run(ctx context.Context, cfg *Config) error {
 		if err := os.Setenv("NATS_TLS_FIRST", "true"); err != nil {
 			return fmt.Errorf("failed to set NATS_TLS_FIRST env var: %w", err)
 		}
+	}
+
+	if err := validateNATSAuthFiles(); err != nil {
+		return err
 	}
 
 	s, err := newServer(cfg.ReadOnly)

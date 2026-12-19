@@ -1,6 +1,7 @@
 package common
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
 )
@@ -53,5 +54,54 @@ func TestBuildArgsIncludesNKeyAndTLS(t *testing.T) {
 	anonArgs := strings.Join(NewAnonymousAuthStrategy().BuildArgs("nats://localhost:4222"), " ")
 	if !strings.Contains(anonArgs, "--tlscert /tls/cert.pem") {
 		t.Fatalf("anonymous args %q missing TLS cert", anonArgs)
+	}
+}
+
+func TestAppendTLSArgsRequiresCertAndKeyTogether(t *testing.T) {
+	t.Setenv("NATS_CERT", "/tls/cert.pem")
+	t.Setenv("NATS_KEY", "")
+	t.Setenv("NATS_CA", "/tls/ca.pem")
+	t.Setenv("NATS_TLS_FIRST", "")
+
+	args := strings.Join(NewAnonymousAuthStrategy().BuildArgs("tls://localhost:4222"), " ")
+	if strings.Contains(args, "--tlscert") || strings.Contains(args, "--tlskey") {
+		t.Fatalf("unpaired TLS identity leaked into args %q", args)
+	}
+	if !strings.Contains(args, "--tlsca /tls/ca.pem") {
+		t.Fatalf("args %q missing TLS CA", args)
+	}
+}
+
+func TestNKeyAccountNameAndCredentialsTLS(t *testing.T) {
+	t.Setenv("NATS_NO_AUTHENTICATION", "")
+	t.Setenv("NATS_USER", "")
+	t.Setenv("NATS_PASSWORD", "")
+	t.Setenv("NATS_NKEY", "/keys/user.nk")
+	t.Setenv("NATS_CERT", "/tls/cert.pem")
+	t.Setenv("NATS_KEY", "/tls/key.pem")
+	t.Setenv("NATS_CA", "")
+	t.Setenv("NATS_TLS_FIRST", "")
+
+	if IsAccountNameRequired() {
+		t.Fatal("nkey auth should not require account_name")
+	}
+	got, err := DetermineAccountName(nil)
+	if err != nil || got != "nkey" {
+		t.Fatalf("account = %q, err = %v", got, err)
+	}
+
+	t.Setenv("NATS_NKEY", "")
+	strategy, err := NewCredentialsAuthStrategy(NATSCreds{
+		AccountName: "SYS",
+		Creds:       base64.StdEncoding.EncodeToString([]byte("creds")),
+	})
+	if err != nil {
+		t.Fatalf("creds strategy: %v", err)
+	}
+	defer func() { _ = strategy.Cleanup() }()
+
+	args := strings.Join(strategy.BuildArgs("tls://localhost:4222"), " ")
+	if !strings.Contains(args, "--tlscert /tls/cert.pem") || !strings.Contains(args, "--tlskey /tls/key.pem") {
+		t.Fatalf("creds args %q missing TLS client identity", args)
 	}
 }

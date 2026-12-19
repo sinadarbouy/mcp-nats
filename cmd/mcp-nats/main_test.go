@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -96,6 +97,48 @@ func TestSSEMuxServesMetrics(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "go_goroutines") {
 		t.Fatalf("metrics body missing go_goroutines: %s", rec.Body.String())
+	}
+}
+
+func TestValidateNATSAuthFiles(t *testing.T) {
+	dir := t.TempDir()
+	nkey := filepath.Join(dir, "user.nk")
+	cert := filepath.Join(dir, "cert.pem")
+	key := filepath.Join(dir, "key.pem")
+	if err := os.WriteFile(nkey, []byte("seed"), 0o600); err != nil {
+		t.Fatalf("write nkey: %v", err)
+	}
+	if err := os.WriteFile(cert, []byte("cert"), 0o600); err != nil {
+		t.Fatalf("write cert: %v", err)
+	}
+	if err := os.WriteFile(key, []byte("key"), 0o600); err != nil {
+		t.Fatalf("write key: %v", err)
+	}
+
+	t.Setenv("NATS_NKEY", "")
+	t.Setenv("NATS_CERT", "")
+	t.Setenv("NATS_KEY", "")
+	t.Setenv("NATS_CA", "")
+	if err := validateNATSAuthFiles(); err != nil {
+		t.Fatalf("empty auth files: %v", err)
+	}
+
+	t.Setenv("NATS_NKEY", nkey)
+	t.Setenv("NATS_CERT", cert)
+	t.Setenv("NATS_KEY", key)
+	if err := validateNATSAuthFiles(); err != nil {
+		t.Fatalf("valid auth files: %v", err)
+	}
+
+	t.Setenv("NATS_NKEY", filepath.Join(dir, "missing.nk"))
+	if err := validateNATSAuthFiles(); err == nil {
+		t.Fatal("expected missing nkey file error")
+	}
+
+	t.Setenv("NATS_NKEY", nkey)
+	t.Setenv("NATS_KEY", "")
+	if err := validateNATSAuthFiles(); err == nil {
+		t.Fatal("expected unpaired TLS cert/key error")
 	}
 }
 

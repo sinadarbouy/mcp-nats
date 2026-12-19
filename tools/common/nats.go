@@ -163,11 +163,10 @@ func (n *NKeyAuthStrategy) Cleanup() error {
 }
 
 func appendTLSArgs(args []string) []string {
-	if cert := strings.TrimSpace(os.Getenv("NATS_CERT")); cert != "" {
-		args = append(args, "--tlscert", cert)
-	}
-	if key := strings.TrimSpace(os.Getenv("NATS_KEY")); key != "" {
-		args = append(args, "--tlskey", key)
+	cert := strings.TrimSpace(os.Getenv("NATS_CERT"))
+	key := strings.TrimSpace(os.Getenv("NATS_KEY"))
+	if cert != "" && key != "" {
+		args = append(args, "--tlscert", cert, "--tlskey", key)
 	}
 	if ca := strings.TrimSpace(os.Getenv("NATS_CA")); ca != "" {
 		args = append(args, "--tlsca", ca)
