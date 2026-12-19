@@ -28,11 +28,16 @@ The Model Context Protocol (MCP) is an open protocol that standardizes how appli
   - Server health monitoring and ping
   - Server information retrieval
   - Round-trip time (RTT) measurement
-- Stream Operations (Read-only Operations)
+- Stream Operations
   - View and inspect NATS streams
   - Stream state and information queries
   - Message viewing and retrieval
   - Subject inspection
+  - Create, edit, purge, seal, and delete streams
+- Consumer Operations
+  - List, inspect, and report JetStream consumers
+  - Create, edit, copy, and delete consumers
+  - Fetch messages from pull consumers
 - Object Store Operations
   - Create and manage object store buckets
   - Put and get files from object stores

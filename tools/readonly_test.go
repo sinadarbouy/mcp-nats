@@ -19,6 +19,9 @@ func TestIsMutatingTool_readOnlySafe(t *testing.T) {
 		"rtt",
 		"object_ls",
 		"subscribe",
+		"consumer_ls",
+		"consumer_info",
+		"stream_info",
 	}
 	for _, name := range safe {
 		if IsMutatingTool(name) {

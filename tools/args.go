@@ -91,6 +91,43 @@ func durationFromArgs(args map[string]interface{}, key, fallback string, max tim
 	return timeout, nil
 }
 
+func requireConfirm(args map[string]interface{}) error {
+	if !boolFromArgs(args, "confirm") {
+		return fmt.Errorf("confirm must be true")
+	}
+	return nil
+}
+
+func subjectsFromArgs(args map[string]interface{}) ([]string, error) {
+	if subjects, err := stringSliceFromArgs(args, "subjects"); err != nil {
+		return nil, err
+	} else if len(subjects) > 0 {
+		return subjects, nil
+	}
+	if subject, ok := stringFromArgs(args, "subjects"); ok && subject != "" {
+		return []string{subject}, nil
+	}
+	return nil, fmt.Errorf("missing subjects")
+}
+
+func appendOptionalStringFlag(cliArgs []string, args map[string]interface{}, key, flag string) []string {
+	if value, ok := stringFromArgs(args, key); ok && value != "" {
+		return append(cliArgs, flag, value)
+	}
+	return cliArgs
+}
+
+func appendOptionalIntFlag(cliArgs []string, args map[string]interface{}, key, flag string) ([]string, error) {
+	if _, ok := args[key]; !ok || args[key] == nil {
+		return cliArgs, nil
+	}
+	value, err := intFromArgs(args, key, 0)
+	if err != nil {
+		return nil, err
+	}
+	return append(cliArgs, flag, fmt.Sprintf("%d", value)), nil
+}
+
 func clampCount(value, fallback, max int) (int, error) {
 	if value == 0 {
 		value = fallback
