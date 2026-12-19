@@ -9,6 +9,7 @@ on:
       - "tools/**"
       - "deploy/charts/mcp-nats/**"
       - "server.json"
+      - "scripts/**"
       - ".github/workflows/release.yml"
   push:
     tags:
@@ -116,36 +117,7 @@ jobs:
           } >> "${GITHUB_OUTPUT}"
 
       - name: Validate server.json against the MCP Registry schema
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -m venv /tmp/mcp-schema-venv
-          /tmp/mcp-schema-venv/bin/pip install --quiet jsonschema
-          curl --fail --location --silent --show-error \
-            --output /tmp/server.schema.json \
-            https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json
-          /tmp/mcp-schema-venv/bin/python - <<'PY'
-          import json
-          from jsonschema import Draft7Validator
-
-          with open("server.json", encoding="utf-8") as fh:
-              server = json.load(fh)
-          with open("/tmp/server.schema.json", encoding="utf-8") as fh:
-              schema = json.load(fh)
-
-          description = server.get("description", "")
-          if not description or len(description) > 100:
-              raise SystemExit(f"server.json description must be 1-100 characters, got {len(description)}")
-
-          validator = Draft7Validator(schema)
-          errors = sorted(validator.iter_errors(server), key=lambda err: list(err.path))
-          if errors:
-              for err in errors:
-                  path = ".".join(str(part) for part in err.path) or "<root>"
-                  print(f"{path}: {err.message}")
-              raise SystemExit(1)
-          print("server.json is valid against the 2025-12-11 schema")
-          PY
+        run: ./scripts/validate-server-json.sh
 
       - name: Summary
         run: |
@@ -369,32 +341,7 @@ jobs:
           jq '{name, version, identifier: .packages[0].identifier}' server.json
 
       - name: Validate server.json against the MCP Registry schema
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -m venv /tmp/mcp-schema-venv
-          /tmp/mcp-schema-venv/bin/pip install --quiet jsonschema
-          curl --fail --location --silent --show-error \
-            --output /tmp/server.schema.json \
-            https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json
-          /tmp/mcp-schema-venv/bin/python - <<'PY'
-          import json
-          from jsonschema import Draft7Validator
-
-          with open("server.json", encoding="utf-8") as fh:
-              server = json.load(fh)
-          with open("/tmp/server.schema.json", encoding="utf-8") as fh:
-              schema = json.load(fh)
-
-          validator = Draft7Validator(schema)
-          errors = sorted(validator.iter_errors(server), key=lambda err: list(err.path))
-          if errors:
-              for err in errors:
-                  path = ".".join(str(part) for part in err.path) or "<root>"
-                  print(f"{path}: {err.message}")
-              raise SystemExit(1)
-          print("server.json is valid against the 2025-12-11 schema")
-          PY
+        run: ./scripts/validate-server-json.sh
 
       - name: Install Cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4

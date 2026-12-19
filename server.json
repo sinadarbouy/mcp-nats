@@ -32,6 +32,26 @@
           "type": "positional",
           "value": "--init",
           "description": "Use an init process to reap child NATS CLI processes"
+        },
+        {
+          "type": "named",
+          "name": "--mount",
+          "value": "type=bind,src={source_path},dst={target_path},readonly",
+          "description": "Mount an NKey seed or TLS file into the container. Set the matching NATS_NKEY, NATS_CERT, NATS_KEY, or NATS_CA value to target_path.",
+          "isRepeated": true,
+          "variables": {
+            "source_path": {
+              "description": "Host path to the NKey seed, TLS certificate, private key, or CA file",
+              "format": "filepath",
+              "isRequired": true
+            },
+            "target_path": {
+              "description": "Path inside the container; use this same path in the matching NATS_* environment variable",
+              "format": "filepath",
+              "isRequired": true,
+              "default": "/creds/file"
+            }
+          }
         }
       ],
       "packageArguments": [
@@ -67,31 +87,31 @@
         },
         {
           "name": "NATS_NKEY",
-          "description": "Path to an NKey seed file",
+          "description": "Container path to an NKey seed file; mount the host file into the container first",
           "format": "filepath",
           "isSecret": true
         },
         {
           "name": "NATS_CERT",
-          "description": "Path to a TLS client certificate; must be set together with NATS_KEY",
+          "description": "Container path to a TLS client certificate; must be set together with NATS_KEY and mounted into the container",
           "format": "filepath"
         },
         {
           "name": "NATS_KEY",
-          "description": "Path to a TLS client private key; must be set together with NATS_CERT",
+          "description": "Container path to a TLS client private key; must be set together with NATS_CERT and mounted into the container",
           "format": "filepath",
           "isSecret": true
         },
         {
           "name": "NATS_CA",
-          "description": "Path to a TLS CA chain",
+          "description": "Container path to a TLS CA chain; mount the host file into the container first",
           "format": "filepath"
         },
         {
           "name": "NATS_TLS_FIRST",
           "description": "Set to true to perform the TLS handshake before expecting the server greeting",
           "format": "boolean",
-          "choices": ["true", "false", "1", "yes"],
+          "choices": ["true", "false"],
           "default": "false"
         },
         {
@@ -106,8 +126,9 @@
         },
         {
           "name": "MCP_NATS_READ_ONLY",
-          "description": "Set to true, 1, or yes to omit mutating MCP tools",
-          "choices": ["true", "false", "1", "yes"],
+          "description": "Set to true to omit mutating MCP tools",
+          "format": "boolean",
+          "choices": ["true", "false"],
           "default": "false"
         }
       ]

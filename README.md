@@ -142,6 +142,8 @@ The release workflow checks that those values match on pull requests. On a `v*` 
 
 The published image carries the ownership label `io.modelcontextprotocol.server.name=io.github.sinadarbouy/mcp-nats`.
 
+`NATS_<ACCOUNT>_CREDS` is the credentials-based auth path used by `docker run` (for example `NATS_SYS_CREDS` and `NATS_A_CREDS`). `NATS_NKEY`, `NATS_CERT`, `NATS_KEY`, and `NATS_CA` are file paths inside the container, so Docker users must mount those files and set the environment variables to the container paths.
+
 ### Tilt Integration Test (Docker Desktop Kubernetes)
 Use Tilt to deploy both official NATS and the local `mcp-nats` chart for end-to-end auth testing.
 

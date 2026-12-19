@@ -53,5 +53,7 @@ USER mcp-nats
 # Expose the port the app runs on
 EXPOSE 8000
 
-# Run the application
-ENTRYPOINT ["/app/mcp-nats", "--transport", "sse", "--sse-address", "0.0.0.0:8000"]
+# Keep flags out of ENTRYPOINT so docker/MCP clients can pass --transport stdio
+# without overriding baked-in SSE defaults. Helm replaces CMD with chart args.
+ENTRYPOINT ["/app/mcp-nats"]
+CMD ["--transport", "sse", "--sse-address", "0.0.0.0:8000"]
