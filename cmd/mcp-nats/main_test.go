@@ -6,9 +6,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/mark3labs/mcp-go/client"
+	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/sinadarbouy/mcp-nats/internal/logger"
 )
 
@@ -62,5 +65,56 @@ func TestCheckNATSConnectivityReachable(t *testing.T) {
 
 	if err := checkNATSConnectivity(ctx, listener.Addr().String()); err != nil {
 		t.Fatalf("expected reachable listener to pass readiness check: %v", err)
+	}
+}
+
+func TestHTTPMuxServesMetrics(t *testing.T) {
+	mux := newHTTPMux("/mcp", http.NotFoundHandler())
+	req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+	rec := httptest.NewRecorder()
+
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d", http.StatusOK, rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "go_goroutines") {
+		t.Fatalf("metrics body missing go_goroutines: %s", rec.Body.String())
+	}
+}
+
+func TestNewServerOmitsUnusedResourceAndPromptCapabilities(t *testing.T) {
+	s, err := newServer(false)
+	if err != nil {
+		t.Fatalf("newServer: %v", err)
+	}
+
+	c, err := client.NewInProcessClient(s)
+	if err != nil {
+		t.Fatalf("NewInProcessClient: %v", err)
+	}
+	defer func() { _ = c.Close() }()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := c.Start(ctx); err != nil {
+		t.Fatalf("client Start: %v", err)
+	}
+
+	initReq := mcp.InitializeRequest{}
+	initReq.Params.ProtocolVersion = mcp.LATEST_PROTOCOL_VERSION
+	initReq.Params.ClientInfo = mcp.Implementation{Name: "capability-test", Version: "1.0.0"}
+	result, err := c.Initialize(ctx, initReq)
+	if err != nil {
+		t.Fatalf("Initialize: %v", err)
+	}
+	if result.Capabilities.Resources != nil {
+		t.Fatalf("expected no resource capabilities, got %+v", result.Capabilities.Resources)
+	}
+	if result.Capabilities.Prompts != nil {
+		t.Fatalf("expected no prompt capabilities, got %+v", result.Capabilities.Prompts)
+	}
+	if result.Capabilities.Tools == nil {
+		t.Fatal("expected tools capability to remain enabled")
 	}
 }

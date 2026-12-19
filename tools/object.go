@@ -321,6 +321,10 @@ func (o *ObjectTools) GetTools() []Tool {
 							"type":        "string",
 							"description": "The bucket to act on",
 						},
+						"timeout": map[string]interface{}{
+							"type":        "string",
+							"description": "How long to collect updates before returning (for example 5s). Defaults to 5s, maximum 60s",
+						},
 					},
 					Required: []string{"account_name", "bucket"},
 				},
@@ -734,12 +738,18 @@ func (o *ObjectTools) objectWatchHandler() server.ToolHandlerFunc {
 
 		args := []string{"object", "watch", bucket}
 
+		timeout, err := watchTimeoutFromArgs(request.GetArguments())
+		if err != nil {
+			return nil, err
+		}
+
 		logger.Debug("Executing NATS object watch command",
 			"account", accountName,
 			"bucket", bucket,
+			"timeout", timeout,
 		)
 
-		output, err := executor.ExecuteCommand(args...)
+		output, err := executor.ExecuteWatch(ctx, timeout, args...)
 		if err != nil {
 			return nil, err
 		}

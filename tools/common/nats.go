@@ -1,14 +1,25 @@
 package common
 
 import (
+	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/sinadarbouy/mcp-nats/internal/logger"
+)
+
+const (
+	// DefaultWatchTimeout is how long kv_watch and object_watch collect updates
+	// before the NATS CLI process is stopped and the captured output is returned.
+	DefaultWatchTimeout = 5 * time.Second
+	// MaxWatchTimeout is the upper bound for a single watch tool call.
+	MaxWatchTimeout = 60 * time.Second
 )
 
 // NATSCreds represents NATS credentials for an account
@@ -181,8 +192,66 @@ func (e *NATSExecutor) SetStdin(input string) {
 	e.stdin = input
 }
 
+// ParseWatchTimeout parses an optional watch duration. Empty input uses
+// DefaultWatchTimeout. Values must be positive and no greater than MaxWatchTimeout.
+func ParseWatchTimeout(raw string) (time.Duration, error) {
+	if strings.TrimSpace(raw) == "" {
+		return DefaultWatchTimeout, nil
+	}
+
+	timeout, err := time.ParseDuration(raw)
+	if err != nil {
+		return 0, fmt.Errorf("invalid watch timeout %q: %w", raw, err)
+	}
+	if timeout <= 0 {
+		return 0, fmt.Errorf("watch timeout must be positive")
+	}
+	if timeout > MaxWatchTimeout {
+		return 0, fmt.Errorf("watch timeout %s exceeds maximum %s", timeout, MaxWatchTimeout)
+	}
+	return timeout, nil
+}
+
 // ExecuteCommand executes a NATS CLI command with the configured authentication
 func (e *NATSExecutor) ExecuteCommand(args ...string) (string, error) {
+	output, err := e.runNATS(context.Background(), args...)
+	if err != nil {
+		return "", err
+	}
+	return output, nil
+}
+
+// ExecuteWatch runs a long-lived NATS CLI watch command until timeout or ctx is
+// cancelled, then returns the output collected so far. A timeout is treated as a
+// successful snapshot rather than a command failure.
+func (e *NATSExecutor) ExecuteWatch(ctx context.Context, timeout time.Duration, args ...string) (string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if timeout <= 0 {
+		timeout = DefaultWatchTimeout
+	}
+
+	watchCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	output, err := e.runNATS(watchCtx, args...)
+	if err == nil {
+		return output, nil
+	}
+	if ctx.Err() != nil {
+		return "", fmt.Errorf("watch cancelled: %w", ctx.Err())
+	}
+	if errors.Is(watchCtx.Err(), context.DeadlineExceeded) {
+		if strings.TrimSpace(output) == "" {
+			return fmt.Sprintf("No updates observed within %s", timeout), nil
+		}
+		return output, nil
+	}
+	return "", err
+}
+
+func (e *NATSExecutor) runNATS(ctx context.Context, args ...string) (string, error) {
 	baseArgs := e.Strategy.BuildArgs(e.URL)
 	args = append(baseArgs, args...)
 
@@ -191,7 +260,7 @@ func (e *NATSExecutor) ExecuteCommand(args ...string) (string, error) {
 		"command", strings.Join(args, " "),
 	)
 
-	cmd := exec.Command("nats", args...)
+	cmd := exec.CommandContext(ctx, "nats", args...)
 
 	// If stdin is set, use it
 	if e.stdin != "" {
@@ -202,6 +271,9 @@ func (e *NATSExecutor) ExecuteCommand(args ...string) (string, error) {
 
 	output, err := cmd.CombinedOutput()
 	if err != nil {
+		if ctx.Err() != nil {
+			return string(output), fmt.Errorf("NATS command failed: %v, output: %s", err, string(output))
+		}
 		logger.Error("NATS command failed",
 			"error", err,
 			"output", string(output),

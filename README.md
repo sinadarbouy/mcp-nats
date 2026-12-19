@@ -175,11 +175,15 @@ Auth smoke test:
 - `--no-authentication`: Allow anonymous connections without credentials
 - `--user`: NATS username or token (can also be set via NATS_USER env var)
 - `--password`: NATS password (can also be set via NATS_PASSWORD env var)
+- `--read-only`: Omit mutating MCP tools; default from `MCP_NATS_READ_ONLY` (`true`/`1`/`yes`)
+
+`kv_watch` and `object_watch` collect updates for a bounded window and then return. Pass `timeout` as a Go duration such as `5s` (default `5s`, maximum `60s`).
 
 ### Health Endpoints (HTTP transports)
 - `GET /livez`: process liveness check (does not validate NATS dependency)
 - `GET /readyz`: readiness check (validates TCP connectivity to `NATS_URL`)
 - `GET /healthz`: compatibility alias for liveness
+- `GET /metrics`: Prometheus metrics for the MCP process
 
 These endpoints are available when running with `sse` or `streamable-http` transport.
 

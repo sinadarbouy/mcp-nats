@@ -429,6 +429,10 @@ func (k *KVTools) GetTools() []Tool {
 							"type":        "string",
 							"description": "The key to act on",
 						},
+						"timeout": map[string]interface{}{
+							"type":        "string",
+							"description": "How long to collect updates before returning (for example 5s). Defaults to 5s, maximum 60s",
+						},
 						"flags": map[string]interface{}{
 							"type":        "array",
 							"items":       map[string]interface{}{"type": "string"},
@@ -973,7 +977,12 @@ func (k *KVTools) kvWatchHandler() server.ToolHandlerFunc {
 			args = append(args, flags...)
 		}
 
-		output, err := executor.ExecuteCommand(args...)
+		timeout, err := watchTimeoutFromArgs(request.GetArguments())
+		if err != nil {
+			return nil, err
+		}
+
+		output, err := executor.ExecuteWatch(ctx, timeout, args...)
 		if err != nil {
 			return nil, err
 		}
