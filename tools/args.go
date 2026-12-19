@@ -102,7 +102,11 @@ func durationFromArgs(args map[string]interface{}, key, fallback string, max tim
 }
 
 func requireConfirm(args map[string]interface{}) error {
-	if !boolFromArgs(args, "confirm") {
+	confirm, err := boolFromArgs(args, "confirm")
+	if err != nil {
+		return err
+	}
+	if !confirm {
 		return fmt.Errorf("confirm must be true")
 	}
 	return nil
