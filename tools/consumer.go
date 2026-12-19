@@ -3,7 +3,6 @@ package tools
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -47,7 +46,7 @@ func (c *ConsumerTools) GetTools() []Tool {
 						"ack":          map[string]interface{}{"type": "string", "description": "Acknowledgement policy: none, all, or explicit"},
 						"deliver":      map[string]interface{}{"type": "string", "description": "Start policy such as all, new, or last"},
 						"description":  map[string]interface{}{"type": "string", "description": "Consumer description"},
-						"target":       map[string]interface{}{"type": "string", "description": "Push delivery target subject"},
+						"target":       map[string]interface{}{"type": "string", "description": "Push delivery target subject; required when pull is false"},
 					},
 					Required: []string{"account_name", "stream", "consumer"},
 				},
@@ -173,7 +172,7 @@ func (c *ConsumerTools) streamCommandHandler(group, command string) server.ToolH
 		if err != nil {
 			return nil, err
 		}
-		stream, err := requiredStringFromArgs(argsMap, "stream")
+		stream, err := requiredCLIName(argsMap, "stream")
 		if err != nil {
 			return nil, err
 		}
@@ -181,7 +180,7 @@ func (c *ConsumerTools) streamCommandHandler(group, command string) server.ToolH
 		if err != nil {
 			return nil, err
 		}
-		output, err := executor.ExecuteCommand(group, command, stream)
+		output, err := executor.ExecuteTimeout(ctx, common.MaxWatchTimeout, group, command, "--", stream)
 		if err != nil {
 			return nil, err
 		}
@@ -195,11 +194,11 @@ func (c *ConsumerTools) runConsumerCommand(ctx context.Context, request mcp.Call
 	if err != nil {
 		return nil, err
 	}
-	stream, err := requiredStringFromArgs(argsMap, "stream")
+	stream, err := requiredCLIName(argsMap, "stream")
 	if err != nil {
 		return nil, err
 	}
-	consumer, err := requiredStringFromArgs(argsMap, "consumer")
+	consumer, err := requiredCLIName(argsMap, "consumer")
 	if err != nil {
 		return nil, err
 	}
@@ -207,8 +206,10 @@ func (c *ConsumerTools) runConsumerCommand(ctx context.Context, request mcp.Call
 	if err != nil {
 		return nil, err
 	}
-	cliArgs := append([]string{"consumer", command, stream, consumer}, extra...)
-	output, err := executor.ExecuteCommand(cliArgs...)
+	cliArgs := []string{"consumer", command}
+	cliArgs = append(cliArgs, extra...)
+	cliArgs = append(cliArgs, "--", stream, consumer)
+	output, err := executor.ExecuteTimeout(ctx, common.MaxWatchTimeout, cliArgs...)
 	if err != nil {
 		return nil, err
 	}
@@ -222,40 +223,60 @@ func (c *ConsumerTools) consumerAddHandler() server.ToolHandlerFunc {
 		if err != nil {
 			return nil, err
 		}
-		stream, err := requiredStringFromArgs(argsMap, "stream")
+		stream, err := requiredCLIName(argsMap, "stream")
 		if err != nil {
 			return nil, err
 		}
-		consumer, err := requiredStringFromArgs(argsMap, "consumer")
+		consumer, err := requiredCLIName(argsMap, "consumer")
 		if err != nil {
 			return nil, err
 		}
+
+		cliArgs := []string{"consumer", "add", "--defaults"}
+		pull := true
+		if _, ok := argsMap["pull"]; ok {
+			pull, err = boolFromArgs(argsMap, "pull")
+			if err != nil {
+				return nil, err
+			}
+		}
+		if pull {
+			cliArgs = append(cliArgs, "--pull")
+		} else if target, ok := stringFromArgs(argsMap, "target"); !ok || target == "" {
+			return nil, fmt.Errorf("target is required when pull is false")
+		}
+		if filters, err := stringSliceFromArgs(argsMap, "filter"); err != nil {
+			return nil, err
+		} else if err := rejectFlagLikeValues("filter", filters); err != nil {
+			return nil, err
+		} else {
+			for _, filter := range filters {
+				cliArgs = append(cliArgs, "--filter="+filter)
+			}
+		}
+		cliArgs, err = appendOptionalStringFlag(cliArgs, argsMap, "ack", "--ack")
+		if err != nil {
+			return nil, err
+		}
+		cliArgs, err = appendOptionalStringFlag(cliArgs, argsMap, "deliver", "--deliver")
+		if err != nil {
+			return nil, err
+		}
+		cliArgs, err = appendOptionalStringFlag(cliArgs, argsMap, "description", "--description")
+		if err != nil {
+			return nil, err
+		}
+		cliArgs, err = appendOptionalStringFlag(cliArgs, argsMap, "target", "--target")
+		if err != nil {
+			return nil, err
+		}
+		cliArgs = append(cliArgs, "--", stream, consumer)
+
 		executor, err := c.nats.GetExecutor(ctx, accountName)
 		if err != nil {
 			return nil, err
 		}
-
-		cliArgs := []string{"consumer", "add", stream, consumer, "--defaults"}
-		pull := true
-		if _, ok := argsMap["pull"]; ok {
-			pull = boolFromArgs(argsMap, "pull")
-		}
-		if pull {
-			cliArgs = append(cliArgs, "--pull")
-		}
-		if filters, err := stringSliceFromArgs(argsMap, "filter"); err != nil {
-			return nil, err
-		} else {
-			for _, filter := range filters {
-				cliArgs = append(cliArgs, "--filter", filter)
-			}
-		}
-		cliArgs = appendOptionalStringFlag(cliArgs, argsMap, "ack", "--ack")
-		cliArgs = appendOptionalStringFlag(cliArgs, argsMap, "deliver", "--deliver")
-		cliArgs = appendOptionalStringFlag(cliArgs, argsMap, "description", "--description")
-		cliArgs = appendOptionalStringFlag(cliArgs, argsMap, "target", "--target")
-
-		output, err := executor.ExecuteCommand(cliArgs...)
+		output, err := executor.ExecuteTimeout(ctx, common.MaxWatchTimeout, cliArgs...)
 		if err != nil {
 			return nil, err
 		}
@@ -270,34 +291,40 @@ func (c *ConsumerTools) consumerEditHandler() server.ToolHandlerFunc {
 		if err != nil {
 			return nil, err
 		}
-		stream, err := requiredStringFromArgs(argsMap, "stream")
+		stream, err := requiredCLIName(argsMap, "stream")
 		if err != nil {
 			return nil, err
 		}
-		consumer, err := requiredStringFromArgs(argsMap, "consumer")
+		consumer, err := requiredCLIName(argsMap, "consumer")
 		if err != nil {
 			return nil, err
 		}
+
+		cliArgs := []string{"consumer", "edit", "--force"}
+		cliArgs, err = appendOptionalStringFlag(cliArgs, argsMap, "description", "--description")
+		if err != nil {
+			return nil, err
+		}
+		if filters, err := stringSliceFromArgs(argsMap, "filter"); err != nil {
+			return nil, err
+		} else if err := rejectFlagLikeValues("filter", filters); err != nil {
+			return nil, err
+		} else {
+			for _, filter := range filters {
+				cliArgs = append(cliArgs, "--filter="+filter)
+			}
+		}
+		cliArgs, err = appendOptionalIntFlag(cliArgs, argsMap, "max_deliver", "--max-deliver", 1)
+		if err != nil {
+			return nil, err
+		}
+		cliArgs = append(cliArgs, "--", stream, consumer)
+
 		executor, err := c.nats.GetExecutor(ctx, accountName)
 		if err != nil {
 			return nil, err
 		}
-
-		cliArgs := []string{"consumer", "edit", stream, consumer, "--force"}
-		cliArgs = appendOptionalStringFlag(cliArgs, argsMap, "description", "--description")
-		if filters, err := stringSliceFromArgs(argsMap, "filter"); err != nil {
-			return nil, err
-		} else {
-			for _, filter := range filters {
-				cliArgs = append(cliArgs, "--filter", filter)
-			}
-		}
-		cliArgs, err = appendOptionalIntFlag(cliArgs, argsMap, "max_deliver", "--max-deliver")
-		if err != nil {
-			return nil, err
-		}
-
-		output, err := executor.ExecuteCommand(cliArgs...)
+		output, err := executor.ExecuteTimeout(ctx, common.MaxWatchTimeout, cliArgs...)
 		if err != nil {
 			return nil, err
 		}
@@ -321,15 +348,15 @@ func (c *ConsumerTools) consumerCopyHandler() server.ToolHandlerFunc {
 		if err != nil {
 			return nil, err
 		}
-		stream, err := requiredStringFromArgs(argsMap, "stream")
+		stream, err := requiredCLIName(argsMap, "stream")
 		if err != nil {
 			return nil, err
 		}
-		source, err := requiredStringFromArgs(argsMap, "source")
+		source, err := requiredCLIName(argsMap, "source")
 		if err != nil {
 			return nil, err
 		}
-		destination, err := requiredStringFromArgs(argsMap, "destination")
+		destination, err := requiredCLIName(argsMap, "destination")
 		if err != nil {
 			return nil, err
 		}
@@ -337,7 +364,7 @@ func (c *ConsumerTools) consumerCopyHandler() server.ToolHandlerFunc {
 		if err != nil {
 			return nil, err
 		}
-		output, err := executor.ExecuteCommand("consumer", "copy", stream, source, destination)
+		output, err := executor.ExecuteTimeout(ctx, common.MaxWatchTimeout, "consumer", "copy", "--", stream, source, destination)
 		if err != nil {
 			return nil, err
 		}
@@ -352,11 +379,11 @@ func (c *ConsumerTools) consumerNextHandler() server.ToolHandlerFunc {
 		if err != nil {
 			return nil, err
 		}
-		stream, err := requiredStringFromArgs(argsMap, "stream")
+		stream, err := requiredCLIName(argsMap, "stream")
 		if err != nil {
 			return nil, err
 		}
-		consumer, err := requiredStringFromArgs(argsMap, "consumer")
+		consumer, err := requiredCLIName(argsMap, "consumer")
 		if err != nil {
 			return nil, err
 		}
@@ -373,28 +400,31 @@ func (c *ConsumerTools) consumerNextHandler() server.ToolHandlerFunc {
 			return nil, err
 		}
 
-		executor, err := c.nats.GetExecutor(ctx, accountName)
-		if err != nil {
-			return nil, err
-		}
-
-		cliArgs := []string{"consumer", "next", stream, consumer, "--count", fmt.Sprintf("%d", count), "--wait", wait.String()}
+		cliArgs := []string{"consumer", "next", "--count", fmt.Sprintf("%d", count), "--timeout", wait.String()}
 		ack := true
 		if _, ok := argsMap["ack"]; ok {
-			ack = boolFromArgs(argsMap, "ack")
+			ack, err = boolFromArgs(argsMap, "ack")
+			if err != nil {
+				return nil, err
+			}
 		}
 		if !ack {
 			cliArgs = append(cliArgs, "--no-ack")
 		}
-		if boolFromArgs(argsMap, "raw") {
+		raw, err := boolFromArgs(argsMap, "raw")
+		if err != nil {
+			return nil, err
+		}
+		if raw {
 			cliArgs = append(cliArgs, "--raw")
 		}
+		cliArgs = append(cliArgs, "--", stream, consumer)
 
-		timeout := wait + time.Second
-		if timeout > common.MaxWatchTimeout {
-			timeout = common.MaxWatchTimeout
+		executor, err := c.nats.GetExecutor(ctx, accountName)
+		if err != nil {
+			return nil, err
 		}
-		output, err := executor.ExecuteWatch(ctx, timeout, cliArgs...)
+		output, err := executor.ExecuteTimeout(ctx, wait, cliArgs...)
 		if err != nil {
 			return nil, err
 		}

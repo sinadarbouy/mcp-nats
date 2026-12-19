@@ -108,14 +108,20 @@ type templateData struct {
 	ID        string
 }
 
-func generateRandomString(min, max int) string {
-	length := rand.Intn(max-min+1) + min
+func generateRandomString(min, max int) (string, error) {
+	if min < 0 || max < min {
+		return "", fmt.Errorf("random bounds must satisfy 0 <= min <= max")
+	}
+	length := min
+	if max > min {
+		length = rand.Intn(max-min+1) + min
+	}
 	const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	b := make([]byte, length)
 	for i := range b {
 		b[i] = charset[rand.Intn(len(charset))]
 	}
-	return string(b)
+	return string(b), nil
 }
 
 func (p *PublishTools) publishHandler() server.ToolHandlerFunc {

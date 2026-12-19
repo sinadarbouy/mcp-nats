@@ -2,6 +2,7 @@ package tools
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/sinadarbouy/mcp-nats/tools/common"
@@ -24,9 +25,46 @@ func requiredStringFromArgs(args map[string]interface{}, key string) (string, er
 	return value, nil
 }
 
-func boolFromArgs(args map[string]interface{}, key string) bool {
-	value, _ := args[key].(bool)
-	return value
+func requiredCLIName(args map[string]interface{}, key string) (string, error) {
+	value, err := requiredStringFromArgs(args, key)
+	if err != nil {
+		return "", err
+	}
+	if err := rejectFlagLike(key, value); err != nil {
+		return "", err
+	}
+	return value, nil
+}
+
+func rejectFlagLike(key, value string) error {
+	if strings.HasPrefix(value, "-") {
+		return fmt.Errorf("%s must not start with '-'", key)
+	}
+	return nil
+}
+
+func rejectFlagLikeValues(key string, values []string) error {
+	for _, value := range values {
+		if value == "" {
+			return fmt.Errorf("%s must not contain empty values", key)
+		}
+		if err := rejectFlagLike(key, value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func boolFromArgs(args map[string]interface{}, key string) (bool, error) {
+	raw, ok := args[key]
+	if !ok || raw == nil {
+		return false, nil
+	}
+	value, ok := raw.(bool)
+	if !ok {
+		return false, fmt.Errorf("%s must be a boolean", key)
+	}
+	return value, nil
 }
 
 func intFromArgs(args map[string]interface{}, key string, fallback int) (int, error) {
@@ -36,6 +74,9 @@ func intFromArgs(args map[string]interface{}, key string, fallback int) (int, er
 	}
 	switch value := raw.(type) {
 	case float64:
+		if value != float64(int(value)) {
+			return 0, fmt.Errorf("%s must be an integer", key)
+		}
 		return int(value), nil
 	case int:
 		return value, nil
@@ -92,38 +133,55 @@ func durationFromArgs(args map[string]interface{}, key, fallback string, max tim
 }
 
 func requireConfirm(args map[string]interface{}) error {
-	if !boolFromArgs(args, "confirm") {
+	confirm, err := boolFromArgs(args, "confirm")
+	if err != nil {
+		return err
+	}
+	if !confirm {
 		return fmt.Errorf("confirm must be true")
 	}
 	return nil
 }
 
 func subjectsFromArgs(args map[string]interface{}) ([]string, error) {
-	if subjects, err := stringSliceFromArgs(args, "subjects"); err != nil {
+	subjects, err := stringSliceFromArgs(args, "subjects")
+	if err != nil {
 		return nil, err
-	} else if len(subjects) > 0 {
-		return subjects, nil
 	}
-	if subject, ok := stringFromArgs(args, "subjects"); ok && subject != "" {
-		return []string{subject}, nil
+	if len(subjects) == 0 {
+		return nil, fmt.Errorf("missing subjects")
 	}
-	return nil, fmt.Errorf("missing subjects")
+	if err := rejectFlagLikeValues("subjects", subjects); err != nil {
+		return nil, err
+	}
+	return subjects, nil
 }
 
-func appendOptionalStringFlag(cliArgs []string, args map[string]interface{}, key, flag string) []string {
-	if value, ok := stringFromArgs(args, key); ok && value != "" {
-		return append(cliArgs, flag, value)
+func appendOptionalStringFlag(cliArgs []string, args map[string]interface{}, key, flag string) ([]string, error) {
+	raw, ok := args[key]
+	if !ok || raw == nil {
+		return cliArgs, nil
 	}
-	return cliArgs
+	value, ok := raw.(string)
+	if !ok {
+		return nil, fmt.Errorf("%s must be a string", key)
+	}
+	if value == "" {
+		return cliArgs, nil
+	}
+	return append(cliArgs, flag+"="+value), nil
 }
 
-func appendOptionalIntFlag(cliArgs []string, args map[string]interface{}, key, flag string) ([]string, error) {
+func appendOptionalIntFlag(cliArgs []string, args map[string]interface{}, key, flag string, min int) ([]string, error) {
 	if _, ok := args[key]; !ok || args[key] == nil {
 		return cliArgs, nil
 	}
 	value, err := intFromArgs(args, key, 0)
 	if err != nil {
 		return nil, err
+	}
+	if value < min {
+		return nil, fmt.Errorf("%s must be >= %d", key, min)
 	}
 	return append(cliArgs, flag, fmt.Sprintf("%d", value)), nil
 }

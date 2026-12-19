@@ -302,6 +302,35 @@ func (e *NATSExecutor) ExecuteWatch(ctx context.Context, timeout time.Duration, 
 	return "", err
 }
 
+// ExecuteTimeout runs a NATS CLI command until it exits or timeout is reached.
+// Unlike ExecuteWatch, a deadline is returned as an error.
+func (e *NATSExecutor) ExecuteTimeout(ctx context.Context, timeout time.Duration, args ...string) (string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if timeout <= 0 {
+		return "", fmt.Errorf("timeout must be positive")
+	}
+	if timeout > MaxWatchTimeout {
+		return "", fmt.Errorf("timeout %s exceeds maximum %s", timeout, MaxWatchTimeout)
+	}
+
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	output, err := e.runNATS(runCtx, "", args...)
+	if err == nil {
+		return output, nil
+	}
+	if ctx.Err() != nil {
+		return "", fmt.Errorf("command cancelled: %w", ctx.Err())
+	}
+	if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
+		return output, fmt.Errorf("command timed out after %s", timeout)
+	}
+	return output, err
+}
+
 func (e *NATSExecutor) runNATS(ctx context.Context, stdin string, args ...string) (string, error) {
 	baseArgs := e.Strategy.BuildArgs(e.URL)
 	args = append(baseArgs, args...)
@@ -342,6 +371,18 @@ func redactNATSArgs(args []string) string {
 		if redacted[i] == "--password" {
 			redacted[i+1] = "***"
 		}
+	}
+	for i, arg := range redacted {
+		if arg != "request" {
+			continue
+		}
+		for j := i + 1; j < len(redacted); j++ {
+			if redacted[j] == "--" && j+2 < len(redacted) {
+				redacted[j+2] = "***"
+				break
+			}
+		}
+		break
 	}
 	return strings.Join(redacted, " ")
 }

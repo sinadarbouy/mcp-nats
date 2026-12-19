@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/mark3labs/mcp-go/server"
 	mcpnats "github.com/sinadarbouy/mcp-nats"
 	"github.com/sinadarbouy/mcp-nats/internal/logger"
 	"github.com/sinadarbouy/mcp-nats/test/utils/containers"
@@ -41,7 +42,37 @@ func TestConsumerRmRequiresConfirm(t *testing.T) {
 	}
 }
 
+func TestStreamAddRejectsFlagLikeName(t *testing.T) {
+	tools := NewStreamTools(&NATSServerTools{executors: make(map[string]*common.NATSExecutor)})
+	_, err := tools.streamAddHandler()(context.Background(), mcp.CallToolRequest{
+		Params: mcp.CallToolParams{Arguments: map[string]any{
+			"account_name": "SYS",
+			"stream":       "--config=/tmp/injected.json",
+			"subjects":     []any{"orders.>"},
+		}},
+	})
+	if err == nil {
+		t.Fatal("expected flag-like stream name error")
+	}
+}
+
+func TestConsumerAddRequiresTargetForPush(t *testing.T) {
+	tools := NewConsumerTools(&NATSServerTools{executors: make(map[string]*common.NATSExecutor)})
+	_, err := tools.consumerAddHandler()(context.Background(), mcp.CallToolRequest{
+		Params: mcp.CallToolParams{Arguments: map[string]any{
+			"account_name": "SYS",
+			"stream":       "ORDERS",
+			"consumer":     "pusher",
+			"pull":         false,
+		}},
+	})
+	if err == nil {
+		t.Fatal("expected target error")
+	}
+}
+
 func TestReadOnlyHidesStreamAndConsumerWrites(t *testing.T) {
+	logger.Initialize(logger.Config{Level: logger.LevelError})
 	n, err := NewNATSServerTools()
 	if err != nil {
 		t.Fatalf("NewNATSServerTools: %v", err)
@@ -69,6 +100,20 @@ func TestReadOnlyHidesStreamAndConsumerWrites(t *testing.T) {
 		}
 		if IsMutatingTool(name) {
 			t.Fatalf("%s should be read-only", name)
+		}
+	}
+
+	s := server.NewMCPServer("test", "0.0.1")
+	RegisterTools(s, n, true)
+	listed := s.ListTools()
+	for _, name := range writes {
+		if _, ok := listed[name]; ok {
+			t.Fatalf("read-only server registered mutating tool %s", name)
+		}
+	}
+	for _, name := range reads {
+		if _, ok := listed[name]; !ok {
+			t.Fatalf("read-only server missing %s", name)
 		}
 	}
 }
@@ -143,6 +188,21 @@ func TestStreamAndConsumerIntegration(t *testing.T) {
 	})
 	if !strings.Contains(next, "order-1") {
 		t.Fatalf("consumer_next = %q, want order-1", next)
+	}
+
+	start := time.Now()
+	if _, err := consumerTools.consumerNextHandler()(callCtx, mcp.CallToolRequest{
+		Params: mcp.CallToolParams{Arguments: map[string]any{
+			"account_name": "SYS",
+			"stream":       "ORDERS",
+			"consumer":     "worker",
+			"wait":         "2s",
+		}},
+	}); err == nil {
+		t.Fatal("empty consumer_next should time out")
+	}
+	if elapsed := time.Since(start); elapsed > 4*time.Second {
+		t.Fatalf("empty consumer_next waited %s, want about 2s", elapsed)
 	}
 
 	mustCall(consumerTools.consumerEditHandler(), map[string]any{
