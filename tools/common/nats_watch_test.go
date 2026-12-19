@@ -151,4 +151,27 @@ func TestRedactNATSArgs(t *testing.T) {
 	if !strings.Contains(got, "-- svc.echo ***") {
 		t.Fatalf("redacted request = %q, want body ***", got)
 	}
+
+	got = redactNATSArgs([]string{"-s", "nats://localhost:4222", "reply", "--count", "1", "--", "svc.echo", "secret-reply"})
+	if strings.Contains(got, "secret-reply") {
+		t.Fatalf("reply body leaked in %q", got)
+	}
+	if !strings.Contains(got, "-- svc.echo ***") {
+		t.Fatalf("redacted reply = %q, want body ***", got)
+	}
+}
+
+func TestSuccessfulReplyCompletion(t *testing.T) {
+	t.Parallel()
+
+	args := []string{"-s", "nats://localhost:4222", "reply", "--count", "1", "--", "svc.echo", "ok"}
+	if !successfulReplyCompletion(args, "[#0] Received on subject \"svc.echo\":\nhello") {
+		t.Fatal("expected completed reply to be treated as success")
+	}
+	if successfulReplyCompletion(args, "Listening on \"svc.echo\" in group \"NATS-RPLY-22\"") {
+		t.Fatal("listen-only reply output should not count as completed")
+	}
+	if successfulReplyCompletion([]string{"-s", "nats://localhost:4222", "request", "--", "svc.echo", "hi"}, "Received on subject") {
+		t.Fatal("non-reply command should not use reply completion")
+	}
 }

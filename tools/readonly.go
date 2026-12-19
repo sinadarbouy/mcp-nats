@@ -7,6 +7,7 @@ package tools
 var mutatingToolNames = map[string]struct{}{
 	"publish": {},
 	"request": {},
+	"reply":   {},
 
 	"stream_add":   {},
 	"stream_edit":  {},
