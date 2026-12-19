@@ -186,7 +186,7 @@ Auth smoke test:
 - `--password`: NATS password (can also be set via NATS_PASSWORD env var)
 - `--read-only`: Omit mutating MCP tools; default from `MCP_NATS_READ_ONLY` (`true`/`1`/`yes`)
 
-`kv_watch`, `object_watch`, and `subscribe` collect updates for a bounded window and then return. Pass `timeout` as a Go duration such as `5s` (default `5s`, maximum `60s`). `request` waits up to `reply_timeout` (default `300ms`, maximum `60s`).
+`kv_watch`, `object_watch`, and `subscribe` collect updates for a bounded window and then return. Pass `timeout` as a Go duration such as `5s` (default `5s`, maximum `60s`). `request` waits up to `reply_timeout` (default `300ms`, maximum `60s`). `consumer_next` waits up to `wait` (default `5s`, maximum `60s`).
 
 ### Health Endpoints (HTTP transports)
 - `GET /livez`: process liveness check (does not validate NATS dependency)
