@@ -58,6 +58,10 @@ The Model Context Protocol (MCP) is an open protocol that standardizes how appli
   - Send a request and wait for a reply
 - Subscribe Operations
   - Collect live core NATS messages for a bounded window
+- Micro Services
+  - Discover and ping NATS micro services (`nats micro` is experimental)
+- Reply Operations
+  - Answer NATS requests for a bounded window
 - Account Operations
   - View account information and metrics
   - Generate account reports (connections and statistics)
@@ -196,7 +200,7 @@ Auth smoke test:
 - `--tlsfirst`: Perform the TLS handshake before expecting the server greeting
 - `--read-only`: Omit mutating MCP tools; default from `MCP_NATS_READ_ONLY` (`true`/`1`/`yes`)
 
-`kv_watch`, `object_watch`, and `subscribe` collect updates for a bounded window and then return. Pass `timeout` as a Go duration such as `5s` (default `5s`, maximum `60s`). `request` waits up to `reply_timeout` (default `300ms`, maximum `60s`).
+`kv_watch`, `object_watch`, and `subscribe` collect updates for a bounded window and then return. Pass `timeout` as a Go duration such as `5s` (default `5s`, maximum `60s`). `request` waits up to `reply_timeout` (default `300ms`, maximum `60s`). `reply` listens for requests for the same bounded `timeout` window and does not run local commands.
 
 ### Health Endpoints (HTTP transports)
 - `GET /livez`: process liveness check (does not validate NATS dependency)

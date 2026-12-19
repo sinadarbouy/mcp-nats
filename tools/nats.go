@@ -19,6 +19,8 @@ type NATSServerTools struct {
 	requestTools   *RequestTools
 	subscribeTools *SubscribeTools
 	consumerTools  *ConsumerTools
+	microTools     *MicroTools
+	replyTools     *ReplyTools
 	accountTools   *AccountTools
 	rttTools       *RTTTools
 	objectTools    *ObjectTools
@@ -38,6 +40,8 @@ func NewNATSServerTools() (*NATSServerTools, error) {
 	n.requestTools = NewRequestTools(n)
 	n.subscribeTools = NewSubscribeTools(n)
 	n.consumerTools = NewConsumerTools(n)
+	n.microTools = NewMicroTools(n)
+	n.replyTools = NewReplyTools(n)
 	n.accountTools = NewAccountTools(n)
 	n.rttTools = NewRTTTools(n)
 	n.objectTools = NewObjectTools(n)
@@ -136,6 +140,16 @@ func (n *NATSServerTools) ConsumerTools() ToolCategory {
 	return n.consumerTools
 }
 
+// MicroTools returns the micro tools category
+func (n *NATSServerTools) MicroTools() ToolCategory {
+	return n.microTools
+}
+
+// ReplyTools returns the reply tools category
+func (n *NATSServerTools) ReplyTools() ToolCategory {
+	return n.replyTools
+}
+
 // AccountTools returns the account tools category
 func (n *NATSServerTools) AccountTools() ToolCategory {
 	return n.accountTools
@@ -161,6 +175,8 @@ func (n *NATSServerTools) toolCategories() []ToolCategory {
 		n.PublishTools(),
 		n.RequestTools(),
 		n.SubscribeTools(),
+		n.MicroTools(),
+		n.ReplyTools(),
 		n.AccountTools(),
 		n.RTTTools(),
 		n.ObjectTools(),

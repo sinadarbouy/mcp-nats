@@ -299,7 +299,7 @@ func (e *NATSExecutor) ExecuteWatch(ctx context.Context, timeout time.Duration, 
 		}
 		return output, nil
 	}
-	return "", err
+	return output, err
 }
 
 func (e *NATSExecutor) runNATS(ctx context.Context, stdin string, args ...string) (string, error) {
@@ -330,7 +330,7 @@ func (e *NATSExecutor) runNATS(ctx context.Context, stdin string, args ...string
 			"account", e.Strategy.GetAccountName(),
 			"command", command,
 		)
-		return "", fmt.Errorf("NATS command failed: %v, output: %s", err, string(output))
+		return string(output), fmt.Errorf("NATS command failed: %v, output: %s", err, string(output))
 	}
 
 	return string(output), nil
