@@ -23,7 +23,7 @@ func NewStreamTools(nats *NATSServerTools) *StreamTools {
 
 // GetTools implements the ToolCategory interface
 func (s *StreamTools) GetTools() []Tool {
-	return []Tool{
+	tools := []Tool{
 		{
 			Tool: mcp.Tool{
 				Name:        "stream_info",
@@ -229,6 +229,7 @@ func (s *StreamTools) GetTools() []Tool {
 			Handler: s.streamGetHandler(),
 		},
 	}
+	return append(tools, s.writeTools()...)
 }
 
 // Helper function to get flags from arguments
