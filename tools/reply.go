@@ -3,7 +3,6 @@ package tools
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -114,6 +113,9 @@ func (r *ReplyTools) replyHandler() server.ToolHandlerFunc {
 		if argsMap["body"] != nil && !ok {
 			return nil, fmt.Errorf("body must be a string")
 		}
+		if echo && body != "" {
+			return nil, fmt.Errorf("body cannot be set when echo is true")
+		}
 		if !echo && body == "" {
 			return nil, fmt.Errorf("body or echo is required")
 		}
@@ -164,14 +166,17 @@ func (r *ReplyTools) replyHandler() server.ToolHandlerFunc {
 			cliArgs = append(cliArgs, body)
 		}
 
-		output, err := executor.ExecuteWatch(ctx, timeout, cliArgs...)
+		output, err := executor.ExecuteTimeout(ctx, timeout, cliArgs...)
 		if err != nil {
-			// nats reply exits 1 after --count even when it answered the request.
-			if strings.Contains(output, "Received on subject") {
-				return mcp.NewToolResultText(output), nil
-			}
 			return nil, err
+		}
+		if !replyAnswered(output) {
+			return nil, fmt.Errorf("reply completed without receiving a request")
 		}
 		return mcp.NewToolResultText(output), nil
 	}
+}
+
+func replyAnswered(output string) bool {
+	return common.ReplyCompleted(output)
 }

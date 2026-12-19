@@ -352,6 +352,9 @@ func (e *NATSExecutor) runNATS(ctx context.Context, stdin string, args ...string
 		if ctx.Err() != nil {
 			return string(output), fmt.Errorf("NATS command failed: %v, output: %s", err, string(output))
 		}
+		if successfulReplyCompletion(args, string(output)) {
+			return string(output), nil
+		}
 		logger.Error("NATS command failed",
 			"error", err,
 			"output", string(output),
@@ -364,6 +367,30 @@ func (e *NATSExecutor) runNATS(ctx context.Context, stdin string, args ...string
 	return string(output), nil
 }
 
+func successfulReplyCompletion(args []string, output string) bool {
+	if !isNATSReplyCommand(args) {
+		return false
+	}
+	return ReplyCompleted(output)
+}
+
+func isNATSReplyCommand(args []string) bool {
+	for _, arg := range args {
+		if arg == "--" {
+			return false
+		}
+		if arg == "reply" {
+			return true
+		}
+	}
+	return false
+}
+
+// ReplyCompleted reports whether nats reply output shows that a request was answered.
+func ReplyCompleted(output string) bool {
+	return strings.Contains(output, "Received on subject")
+}
+
 func redactNATSArgs(args []string) string {
 	redacted := append([]string(nil), args...)
 	for i := 0; i < len(redacted)-1; i++ {
@@ -372,7 +399,7 @@ func redactNATSArgs(args []string) string {
 		}
 	}
 	for i, arg := range redacted {
-		if arg != "request" {
+		if arg != "request" && arg != "reply" {
 			continue
 		}
 		for j := i + 1; j < len(redacted); j++ {

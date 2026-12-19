@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/mark3labs/mcp-go/server"
 	mcpnats "github.com/sinadarbouy/mcp-nats"
 	"github.com/sinadarbouy/mcp-nats/internal/logger"
 	"github.com/sinadarbouy/mcp-nats/test/utils/containers"
@@ -82,6 +84,78 @@ func TestMicroInfo_rejectsFlagLikeService(t *testing.T) {
 	}
 }
 
+func TestReplyHandler_rejectsEchoWithBody(t *testing.T) {
+	t.Setenv("NATS_NO_AUTHENTICATION", "true")
+	tools := NewReplyTools(&NATSServerTools{executors: make(map[string]*common.NATSExecutor)})
+	_, err := tools.replyHandler()(context.Background(), mcp.CallToolRequest{
+		Params: mcp.CallToolParams{Arguments: map[string]any{
+			"subject": "svc.echo",
+			"echo":    true,
+			"body":    "custom",
+		}},
+	})
+	if err == nil {
+		t.Fatal("expected echo with body error")
+	}
+}
+
+func TestReplyHandler_timeoutWithoutRequestIsError(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "nats")
+	content := "#!/bin/sh\necho 'Listening on \"svc.echo\" in group \"NATS-RPLY-22\"'\nwhile true; do sleep 1; done\n"
+	if err := os.WriteFile(script, []byte(content), 0o755); err != nil {
+		t.Fatalf("write fake nats: %v", err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("NATS_NO_AUTHENTICATION", "true")
+
+	callCtx := mcpnats.WithNatsAuthConfig(
+		mcpnats.WithNatsURL(context.Background(), "nats://127.0.0.1:4222"),
+		common.NewAnonymousAuthStrategy(),
+	)
+	tools := NewReplyTools(&NATSServerTools{executors: make(map[string]*common.NATSExecutor)})
+	_, err := tools.replyHandler()(callCtx, mcp.CallToolRequest{
+		Params: mcp.CallToolParams{Arguments: map[string]any{
+			"subject": "svc.echo",
+			"echo":    true,
+			"timeout": "200ms",
+		}},
+	})
+	if err == nil {
+		t.Fatal("expected timeout error when no request was received")
+	}
+}
+
+func TestReplyHandler_completedCountExitIsSuccess(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "nats")
+	content := "#!/bin/sh\necho '[#0] Received on subject \"svc.echo\":'\necho hello-reply\nexit 1\n"
+	if err := os.WriteFile(script, []byte(content), 0o755); err != nil {
+		t.Fatalf("write fake nats: %v", err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("NATS_NO_AUTHENTICATION", "true")
+
+	callCtx := mcpnats.WithNatsAuthConfig(
+		mcpnats.WithNatsURL(context.Background(), "nats://127.0.0.1:4222"),
+		common.NewAnonymousAuthStrategy(),
+	)
+	tools := NewReplyTools(&NATSServerTools{executors: make(map[string]*common.NATSExecutor)})
+	result, err := tools.replyHandler()(callCtx, mcp.CallToolRequest{
+		Params: mcp.CallToolParams{Arguments: map[string]any{
+			"subject": "svc.echo",
+			"echo":    true,
+			"timeout": "1s",
+		}},
+	})
+	if err != nil {
+		t.Fatalf("completed reply: %v", err)
+	}
+	if !strings.Contains(toolText(t, result), "hello-reply") {
+		t.Fatalf("reply output = %q, want hello-reply", toolText(t, result))
+	}
+}
+
 func TestReplySchemaOmitsCommand(t *testing.T) {
 	tools := NewReplyTools(&NATSServerTools{})
 	for _, tool := range tools.GetTools() {
@@ -97,26 +171,21 @@ func TestReadOnlyOmitsReplyKeepsMicro(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewNATSServerTools: %v", err)
 	}
-	foundReply := false
-	foundMicro := false
-	for _, cat := range n.toolCategories() {
-		for _, tool := range cat.GetTools() {
-			if tool.Tool.Name == "reply" {
-				foundReply = true
-				if !IsMutatingTool("reply") {
-					t.Fatal("reply should be mutating")
-				}
-			}
-			if tool.Tool.Name == "micro_list" {
-				foundMicro = true
-				if IsMutatingTool("micro_list") {
-					t.Fatal("micro_list should be read-only")
-				}
-			}
-		}
+	if !IsMutatingTool("reply") {
+		t.Fatal("reply should be mutating")
 	}
-	if !foundReply || !foundMicro {
-		t.Fatalf("catalog missing tools: reply=%v micro_list=%v", foundReply, foundMicro)
+	if IsMutatingTool("micro_list") {
+		t.Fatal("micro_list should be read-only")
+	}
+
+	s := server.NewMCPServer("test", "0.0.1")
+	RegisterTools(s, n, true)
+	listed := s.ListTools()
+	if _, ok := listed["reply"]; ok {
+		t.Fatal("read-only server registered mutating tool reply")
+	}
+	if _, ok := listed["micro_list"]; !ok {
+		t.Fatal("read-only server missing micro_list")
 	}
 }
 
