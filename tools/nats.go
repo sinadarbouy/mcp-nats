@@ -11,14 +11,16 @@ import (
 
 // NATSServerTools contains all NATS server-related tool definitions
 type NATSServerTools struct {
-	executors    map[string]*common.NATSExecutor
-	serverTools  *ServerTools
-	streamTools  *StreamTools
-	kvTools      *KVTools
-	publishTools *PublishTools
-	accountTools *AccountTools
-	rttTools     *RTTTools
-	objectTools  *ObjectTools
+	executors      map[string]*common.NATSExecutor
+	serverTools    *ServerTools
+	streamTools    *StreamTools
+	kvTools        *KVTools
+	publishTools   *PublishTools
+	requestTools   *RequestTools
+	subscribeTools *SubscribeTools
+	accountTools   *AccountTools
+	rttTools       *RTTTools
+	objectTools    *ObjectTools
 }
 
 // NewNATSServerTools creates a new instance of NATSServerTools
@@ -32,6 +34,8 @@ func NewNATSServerTools() (*NATSServerTools, error) {
 	n.streamTools = NewStreamTools(n)
 	n.kvTools = NewKVTools(n)
 	n.publishTools = NewPublishTools(n)
+	n.requestTools = NewRequestTools(n)
+	n.subscribeTools = NewSubscribeTools(n)
 	n.accountTools = NewAccountTools(n)
 	n.rttTools = NewRTTTools(n)
 	n.objectTools = NewObjectTools(n)
@@ -115,6 +119,16 @@ func (n *NATSServerTools) PublishTools() ToolCategory {
 	return n.publishTools
 }
 
+// RequestTools returns the request tools category
+func (n *NATSServerTools) RequestTools() ToolCategory {
+	return n.requestTools
+}
+
+// SubscribeTools returns the subscribe tools category
+func (n *NATSServerTools) SubscribeTools() ToolCategory {
+	return n.subscribeTools
+}
+
 // AccountTools returns the account tools category
 func (n *NATSServerTools) AccountTools() ToolCategory {
 	return n.accountTools
@@ -137,6 +151,8 @@ func (n *NATSServerTools) toolCategories() []ToolCategory {
 		n.StreamTools(),
 		n.KVTools(),
 		n.PublishTools(),
+		n.RequestTools(),
+		n.SubscribeTools(),
 		n.AccountTools(),
 		n.RTTTools(),
 		n.ObjectTools(),

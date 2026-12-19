@@ -6,6 +6,7 @@ package tools
 // in sync.
 var mutatingToolNames = map[string]struct{}{
 	"publish": {},
+	"request": {},
 
 	"kv_add":     {},
 	"kv_put":     {},
