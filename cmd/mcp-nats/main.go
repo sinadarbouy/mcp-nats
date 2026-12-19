@@ -126,6 +126,7 @@ func checkNATSConnectivity(ctx context.Context, rawURL string) error {
 func newHTTPMux(mcpPath string, mcpHandler http.Handler) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.Handle(mcpPath, mcpHandler)
+	// /metrics shares the MCP HTTP port; keep the Service cluster-internal.
 	mux.Handle("/metrics", promhttp.Handler())
 	mux.HandleFunc("/livez", handleLivez)
 	mux.HandleFunc("/readyz", handleReadyz)
@@ -137,6 +138,7 @@ func newSSEHTTPMux(sseSrv *server.SSEServer) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.Handle("/sse", sseSrv.SSEHandler())
 	mux.Handle("/message", sseSrv.MessageHandler())
+	// /metrics shares the MCP HTTP port; keep the Service cluster-internal.
 	mux.Handle("/metrics", promhttp.Handler())
 	mux.HandleFunc("/livez", handleLivez)
 	mux.HandleFunc("/readyz", handleReadyz)

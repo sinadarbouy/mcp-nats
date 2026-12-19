@@ -432,6 +432,7 @@ func (k *KVTools) GetTools() []Tool {
 						"timeout": map[string]interface{}{
 							"type":        "string",
 							"description": "How long to collect updates before returning (for example 5s). Defaults to 5s, maximum 60s",
+							"examples":    []string{"5s", "15s", "60s"},
 						},
 						"flags": map[string]interface{}{
 							"type":        "array",
@@ -623,12 +624,12 @@ func (k *KVTools) kvPutHandler() server.ToolHandlerFunc {
 
 		args := []string{"kv", "put", bucket, key}
 
+		stdin := ""
 		// If value is provided, add it to args
 		if value, ok := request.GetArguments()["value"].(string); ok {
 			args = append(args, value)
-		} else if stdin, ok := request.GetArguments()["stdin"].(string); ok {
-			// If no value but stdin is provided, use it as input
-			executor.SetStdin(stdin)
+		} else if provided, ok := request.GetArguments()["stdin"].(string); ok {
+			stdin = provided
 		}
 
 		// Add any additional flags passed
@@ -636,7 +637,7 @@ func (k *KVTools) kvPutHandler() server.ToolHandlerFunc {
 			args = append(args, flags...)
 		}
 
-		output, err := executor.ExecuteCommand(args...)
+		output, err := executor.ExecuteCommandWithStdin(stdin, args...)
 		if err != nil {
 			return nil, err
 		}
@@ -715,12 +716,12 @@ func (k *KVTools) kvCreateHandler() server.ToolHandlerFunc {
 
 		args := []string{"kv", "create", bucket, key}
 
+		stdin := ""
 		// If value is provided, add it to args
 		if value, ok := request.GetArguments()["value"].(string); ok {
 			args = append(args, value)
-		} else if stdin, ok := request.GetArguments()["stdin"].(string); ok {
-			// If no value but stdin is provided, use it as input
-			executor.SetStdin(stdin)
+		} else if provided, ok := request.GetArguments()["stdin"].(string); ok {
+			stdin = provided
 		}
 
 		// Add any additional flags passed
@@ -728,7 +729,7 @@ func (k *KVTools) kvCreateHandler() server.ToolHandlerFunc {
 			args = append(args, flags...)
 		}
 
-		output, err := executor.ExecuteCommand(args...)
+		output, err := executor.ExecuteCommandWithStdin(stdin, args...)
 		if err != nil {
 			return nil, err
 		}
@@ -760,12 +761,12 @@ func (k *KVTools) kvUpdateHandler() server.ToolHandlerFunc {
 
 		args := []string{"kv", "update", bucket, key}
 
+		stdin := ""
 		// If value is provided, add it to args
 		if value, ok := request.GetArguments()["value"].(string); ok {
 			args = append(args, value)
-		} else if stdin, ok := request.GetArguments()["stdin"].(string); ok {
-			// If no value but stdin is provided, use it as input
-			executor.SetStdin(stdin)
+		} else if provided, ok := request.GetArguments()["stdin"].(string); ok {
+			stdin = provided
 		}
 
 		// Add revision if provided
@@ -778,7 +779,7 @@ func (k *KVTools) kvUpdateHandler() server.ToolHandlerFunc {
 			args = append(args, flags...)
 		}
 
-		output, err := executor.ExecuteCommand(args...)
+		output, err := executor.ExecuteCommandWithStdin(stdin, args...)
 		if err != nil {
 			return nil, err
 		}

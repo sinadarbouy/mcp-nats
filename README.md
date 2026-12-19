@@ -185,7 +185,7 @@ Auth smoke test:
 - `GET /healthz`: compatibility alias for liveness
 - `GET /metrics`: Prometheus metrics for the MCP process
 
-These endpoints are available when running with `sse` or `streamable-http` transport.
+These endpoints are available when running with `sse` or `streamable-http` transport. `/metrics` shares the MCP HTTP port and has no separate authentication, so keep that listener cluster-internal.
 
 ### Helm chart probes
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/mark3labs/mcp-go/client"
 	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/mark3labs/mcp-go/server"
 	"github.com/sinadarbouy/mcp-nats/internal/logger"
 )
 
@@ -70,6 +71,21 @@ func TestCheckNATSConnectivityReachable(t *testing.T) {
 
 func TestHTTPMuxServesMetrics(t *testing.T) {
 	mux := newHTTPMux("/mcp", http.NotFoundHandler())
+	req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+	rec := httptest.NewRecorder()
+
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d", http.StatusOK, rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "go_goroutines") {
+		t.Fatalf("metrics body missing go_goroutines: %s", rec.Body.String())
+	}
+}
+
+func TestSSEMuxServesMetrics(t *testing.T) {
+	mux := newSSEHTTPMux(server.NewSSEServer(server.NewMCPServer("test", "0.0.0")))
 	req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
 	rec := httptest.NewRecorder()
 

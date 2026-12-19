@@ -324,6 +324,7 @@ func (o *ObjectTools) GetTools() []Tool {
 						"timeout": map[string]interface{}{
 							"type":        "string",
 							"description": "How long to collect updates before returning (for example 5s). Defaults to 5s, maximum 60s",
+							"examples":    []string{"5s", "15s", "60s"},
 						},
 					},
 					Required: []string{"account_name", "bucket"},
@@ -443,9 +444,10 @@ func (o *ObjectTools) objectPutHandler() server.ToolHandlerFunc {
 
 		args := []string{"object", "put", bucket, file}
 
+		stdin := ""
 		// If data is provided, use it as stdin
 		if data, ok := request.GetArguments()["data"].(string); ok {
-			executor.SetStdin(data)
+			stdin = data
 		}
 
 		// Add optional parameters
@@ -480,7 +482,7 @@ func (o *ObjectTools) objectPutHandler() server.ToolHandlerFunc {
 			"file", file,
 		)
 
-		output, err := executor.ExecuteCommand(args...)
+		output, err := executor.ExecuteCommandWithStdin(stdin, args...)
 		if err != nil {
 			return nil, err
 		}

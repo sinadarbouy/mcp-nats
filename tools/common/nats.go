@@ -20,6 +20,8 @@ const (
 	DefaultWatchTimeout = 5 * time.Second
 	// MaxWatchTimeout is the upper bound for a single watch tool call.
 	MaxWatchTimeout = 60 * time.Second
+	// natsWaitDelay is how long to wait for pipes to close after the process is killed.
+	natsWaitDelay = 2 * time.Second
 )
 
 // NATSCreds represents NATS credentials for an account
@@ -155,7 +157,6 @@ func (c *CredentialsAuthStrategy) Cleanup() error {
 type NATSExecutor struct {
 	URL      string
 	Strategy NATSAuthStrategy
-	stdin    string
 }
 
 // NewNATSExecutor creates a new NATSExecutor instance with credentials
@@ -187,11 +188,6 @@ func NewUserPassNATSExecutor(url, user, password string) *NATSExecutor {
 	}
 }
 
-// SetStdin sets the STDIN input for the next command execution
-func (e *NATSExecutor) SetStdin(input string) {
-	e.stdin = input
-}
-
 // ParseWatchTimeout parses an optional watch duration. Empty input uses
 // DefaultWatchTimeout. Values must be positive and no greater than MaxWatchTimeout.
 func ParseWatchTimeout(raw string) (time.Duration, error) {
@@ -214,7 +210,12 @@ func ParseWatchTimeout(raw string) (time.Duration, error) {
 
 // ExecuteCommand executes a NATS CLI command with the configured authentication
 func (e *NATSExecutor) ExecuteCommand(args ...string) (string, error) {
-	output, err := e.runNATS(context.Background(), args...)
+	return e.ExecuteCommandWithStdin("", args...)
+}
+
+// ExecuteCommandWithStdin executes a NATS CLI command and supplies stdin for this call only.
+func (e *NATSExecutor) ExecuteCommandWithStdin(stdin string, args ...string) (string, error) {
+	output, err := e.runNATS(context.Background(), stdin, args...)
 	if err != nil {
 		return "", err
 	}
@@ -229,13 +230,16 @@ func (e *NATSExecutor) ExecuteWatch(ctx context.Context, timeout time.Duration, 
 		ctx = context.Background()
 	}
 	if timeout <= 0 {
-		timeout = DefaultWatchTimeout
+		return "", fmt.Errorf("watch timeout must be positive")
+	}
+	if timeout > MaxWatchTimeout {
+		return "", fmt.Errorf("watch timeout %s exceeds maximum %s", timeout, MaxWatchTimeout)
 	}
 
 	watchCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	output, err := e.runNATS(watchCtx, args...)
+	output, err := e.runNATS(watchCtx, "", args...)
 	if err == nil {
 		return output, nil
 	}
@@ -251,22 +255,21 @@ func (e *NATSExecutor) ExecuteWatch(ctx context.Context, timeout time.Duration, 
 	return "", err
 }
 
-func (e *NATSExecutor) runNATS(ctx context.Context, args ...string) (string, error) {
+func (e *NATSExecutor) runNATS(ctx context.Context, stdin string, args ...string) (string, error) {
 	baseArgs := e.Strategy.BuildArgs(e.URL)
 	args = append(baseArgs, args...)
+	command := redactNATSArgs(args)
 
 	logger.Debug("Executing NATS command",
 		"account", e.Strategy.GetAccountName(),
-		"command", strings.Join(args, " "),
+		"command", command,
 	)
 
 	cmd := exec.CommandContext(ctx, "nats", args...)
+	configureNATSCommand(cmd)
 
-	// If stdin is set, use it
-	if e.stdin != "" {
-		cmd.Stdin = strings.NewReader(e.stdin)
-		// Clear stdin after use
-		defer func() { e.stdin = "" }()
+	if stdin != "" {
+		cmd.Stdin = strings.NewReader(stdin)
 	}
 
 	output, err := cmd.CombinedOutput()
@@ -278,12 +281,22 @@ func (e *NATSExecutor) runNATS(ctx context.Context, args ...string) (string, err
 			"error", err,
 			"output", string(output),
 			"account", e.Strategy.GetAccountName(),
-			"command", strings.Join(args, " "),
+			"command", command,
 		)
 		return "", fmt.Errorf("NATS command failed: %v, output: %s", err, string(output))
 	}
 
 	return string(output), nil
+}
+
+func redactNATSArgs(args []string) string {
+	redacted := append([]string(nil), args...)
+	for i := 0; i < len(redacted)-1; i++ {
+		if redacted[i] == "--password" {
+			redacted[i+1] = "***"
+		}
+	}
+	return strings.Join(redacted, " ")
 }
 
 // Cleanup removes the temporary credentials file

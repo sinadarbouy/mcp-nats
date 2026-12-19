@@ -88,3 +88,59 @@ func TestExecuteWatchEmptyOutputOnTimeout(t *testing.T) {
 		t.Fatalf("output = %q, want empty-watch message", output)
 	}
 }
+
+func TestExecuteWatchReturnsCLIError(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "nats")
+	content := "#!/bin/sh\necho bucket not found >&2\nexit 1\n"
+	if err := os.WriteFile(script, []byte(content), 0o755); err != nil {
+		t.Fatalf("write fake nats: %v", err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	executor := NewAnonymousNATSExecutor("nats://127.0.0.1:4222")
+	_, err := executor.ExecuteWatch(context.Background(), time.Second, "kv", "watch", "missing")
+	if err == nil {
+		t.Fatal("expected CLI error")
+	}
+}
+
+func TestExecuteWatchHonorsParentCancel(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "nats")
+	content := "#!/bin/sh\nwhile true; do sleep 1; done\n"
+	if err := os.WriteFile(script, []byte(content), 0o755); err != nil {
+		t.Fatalf("write fake nats: %v", err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	executor := NewAnonymousNATSExecutor("nats://127.0.0.1:4222")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := executor.ExecuteWatch(ctx, time.Second, "kv", "watch", "bucket")
+	if err == nil {
+		t.Fatal("expected cancellation error")
+	}
+}
+
+func TestExecuteWatchRejectsInvalidTimeout(t *testing.T) {
+	executor := NewAnonymousNATSExecutor("nats://127.0.0.1:4222")
+	if _, err := executor.ExecuteWatch(context.Background(), 0, "kv", "watch", "bucket"); err == nil {
+		t.Fatal("expected non-positive timeout error")
+	}
+	if _, err := executor.ExecuteWatch(context.Background(), 2*time.Minute, "kv", "watch", "bucket"); err == nil {
+		t.Fatal("expected max timeout error")
+	}
+}
+
+func TestRedactNATSArgs(t *testing.T) {
+	t.Parallel()
+
+	got := redactNATSArgs([]string{"-s", "nats://localhost:4222", "--user", "mcp", "--password", "secret", "kv", "ls"})
+	if strings.Contains(got, "secret") {
+		t.Fatalf("password leaked in %q", got)
+	}
+	if !strings.Contains(got, "--password ***") {
+		t.Fatalf("redacted command = %q, want --password ***", got)
+	}
+}

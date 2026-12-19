@@ -137,7 +137,7 @@ helm install mcp-nats ./deploy/charts/mcp-nats \
 
 ## Health probes
 
-The chart wires HTTP probes to the MCP server: `startupProbe` and `livenessProbe` use **`/livez`**, `readinessProbe` uses **`/readyz`**. Prometheus can scrape **`/metrics`** on the same HTTP port; enable `serviceMonitor` to create a ServiceMonitor for that path. A `preStop` sleep helps drain endpoints during rollouts. Override any probe field via values (same keys as a container spec).
+The chart wires HTTP probes to the MCP server: `startupProbe` and `livenessProbe` use **`/livez`**, `readinessProbe` uses **`/readyz`**. Prometheus can scrape **`/metrics`** on the same HTTP port; enable `serviceMonitor` to create a ServiceMonitor for that path. `/metrics` has no separate authentication, so keep the Service cluster-internal (the default `ClusterIP`) or restrict it with a NetworkPolicy. A `preStop` sleep helps drain endpoints during rollouts. Override any probe field via values (same keys as a container spec).
 
 ```sh
 helm upgrade --install mcp-nats ./deploy/charts/mcp-nats \
