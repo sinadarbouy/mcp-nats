@@ -3,7 +3,7 @@
   "name": "io.github.sinadarbouy/mcp-nats",
   "title": "NATS",
   "description": "MCP server for NATS messaging, JetStream, Key-Value, and Object Store.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "websiteUrl": "https://github.com/sinadarbouy/mcp-nats",
   "repository": {
     "url": "https://github.com/sinadarbouy/mcp-nats",
@@ -12,7 +12,7 @@
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/sinadarbouy/mcp-nats:0.1.4",
+      "identifier": "ghcr.io/sinadarbouy/mcp-nats:0.1.5",
       "runtimeHint": "docker",
       "transport": {
         "type": "stdio"
