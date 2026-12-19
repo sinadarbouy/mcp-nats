@@ -94,6 +94,9 @@ spec:
             - --endpoint-path
             - {{ .Values.server.endpointPath | quote }}
             {{- end }}
+            {{- if .Values.server.readOnly }}
+            - --read-only
+            {{- end }}
             {{- end }}
             {{- with .Values.args }}
             {{- toYaml . | nindent 12 }}

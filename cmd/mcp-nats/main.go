@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mark3labs/mcp-go/server"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	mcpnats "github.com/sinadarbouy/mcp-nats"
 	"github.com/sinadarbouy/mcp-nats/internal/logger"
 	"github.com/sinadarbouy/mcp-nats/tools"
@@ -125,6 +126,8 @@ func checkNATSConnectivity(ctx context.Context, rawURL string) error {
 func newHTTPMux(mcpPath string, mcpHandler http.Handler) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.Handle(mcpPath, mcpHandler)
+	// /metrics shares the MCP HTTP port; keep the Service cluster-internal.
+	mux.Handle("/metrics", promhttp.Handler())
 	mux.HandleFunc("/livez", handleLivez)
 	mux.HandleFunc("/readyz", handleReadyz)
 	mux.HandleFunc("/healthz", handleHealthz)
@@ -135,6 +138,8 @@ func newSSEHTTPMux(sseSrv *server.SSEServer) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.Handle("/sse", sseSrv.SSEHandler())
 	mux.Handle("/message", sseSrv.MessageHandler())
+	// /metrics shares the MCP HTTP port; keep the Service cluster-internal.
+	mux.Handle("/metrics", promhttp.Handler())
 	mux.HandleFunc("/livez", handleLivez)
 	mux.HandleFunc("/readyz", handleReadyz)
 	mux.HandleFunc("/healthz", handleHealthz)
@@ -175,7 +180,6 @@ func newServer(readOnly bool) (*server.MCPServer, error) {
 	s := server.NewMCPServer(
 		AppName,
 		Version,
-		server.WithResourceCapabilities(true, true),
 		server.WithLogging(),
 		server.WithRecovery(),
 	)

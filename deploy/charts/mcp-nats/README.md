@@ -84,7 +84,7 @@ Helm resolves `name: mcp-nats` against that OCI repository (chart URL becomes `o
 | Area | Values keys | Notes |
 |------|-------------|--------|
 | Image | `image.repository`, `image.tag`, `image.registry`, `image.pullPolicy` | Default is **`ghcr.io/sinadarbouy/mcp-nats`**; `tag` defaults to chart `appVersion` when empty. |
-| MCP HTTP | `server.transport`, `server.address`, `server.endpointPath`, `containerPort`, `service.*` | Default transport is `streamable-http` on port **8000**, path **`/mcp`**. |
+| MCP HTTP | `server.transport`, `server.address`, `server.endpointPath`, `server.readOnly`, `containerPort`, `service.*` | Default transport is `streamable-http` on port **8000**, path **`/mcp`**. Set `server.readOnly=true` to pass `--read-only`. HTTP transports also serve Prometheus metrics at **`/metrics`**. |
 | NATS | `nats.url`, `nats.noAuthentication` | Sets `NATS_URL` and `NATS_NO_AUTHENTICATION` on the pod. |
 | User/password auth | `auth.existingSecret`, `auth.createSecret` / `auth.secretData` | When `nats.noAuthentication` is `false`, use an existing Secret or let the chart create one. |
 | Credential env from Secrets | `auth.extraSecretEnv` | Adds env vars from Secret keys (for example `NATS_SYS_CREDS` / `NATS_A_CREDS` as **base64-encoded** `.creds` file contents—see the application [README](../../README.md)). |
@@ -105,6 +105,13 @@ helm install mcp-nats ./deploy/charts/mcp-nats \
   --set server.transport=streamable-http \
   --set server.address=0.0.0.0:8000 \
   --set server.endpointPath=/mcp
+```
+
+Read-only mode (mutating tools omitted):
+
+```sh
+helm install mcp-nats ./deploy/charts/mcp-nats \
+  --set server.readOnly=true
 ```
 
 Anonymous NATS (no credentials):
@@ -130,7 +137,7 @@ helm install mcp-nats ./deploy/charts/mcp-nats \
 
 ## Health probes
 
-The chart wires HTTP probes to the MCP server: `startupProbe` and `livenessProbe` use **`/livez`**, `readinessProbe` uses **`/readyz`**. A `preStop` sleep helps drain endpoints during rollouts. Override any probe field via values (same keys as a container spec).
+The chart wires HTTP probes to the MCP server: `startupProbe` and `livenessProbe` use **`/livez`**, `readinessProbe` uses **`/readyz`**. Prometheus can scrape **`/metrics`** on the same HTTP port; enable `serviceMonitor` to create a ServiceMonitor for that path. `/metrics` has no separate authentication, so keep the Service cluster-internal (the default `ClusterIP`) or restrict it with a NetworkPolicy. A `preStop` sleep helps drain endpoints during rollouts. Override any probe field via values (same keys as a container spec).
 
 ```sh
 helm upgrade --install mcp-nats ./deploy/charts/mcp-nats \
@@ -141,7 +148,7 @@ helm upgrade --install mcp-nats ./deploy/charts/mcp-nats \
 
 ## Custom container command (Vault and other init patterns)
 
-If you set `command`, the chart does **not** append the default `--transport` / `--address` arguments (so a `sh -c` wrapper can run a single composed command). Put the full `mcp-nats` invocation inside that script, or set `args` / `extraArgs` if you use a different entrypoint.
+If you set `command`, the chart does **not** append the default `--transport` / `--address` / `--read-only` arguments (so a `sh -c` wrapper can run a single composed command). Put the full `mcp-nats` invocation inside that script, or set `args` / `extraArgs` if you use a different entrypoint.
 
 ## Example: HashiCorp Vault Agent Injector (NATS credentials)
 
