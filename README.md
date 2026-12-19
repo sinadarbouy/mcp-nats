@@ -178,8 +178,8 @@ Auth smoke test:
 - `NATS_USER`: Username or token for user/password authentication
 - `NATS_PASSWORD`: Password for user/password authentication
 - `NATS_NKEY`: Path to an NKey seed file
-- `NATS_CERT`: Path to a TLS client certificate
-- `NATS_KEY`: Path to a TLS client private key
+- `NATS_CERT`: Path to a TLS client certificate; must be set together with `NATS_KEY`
+- `NATS_KEY`: Path to a TLS client private key; must be set together with `NATS_CERT`
 - `NATS_CA`: Path to a TLS CA chain
 - `NATS_TLS_FIRST`: Set to `true` to perform the TLS handshake first
 
@@ -200,7 +200,7 @@ Auth smoke test:
 - `--tlsfirst`: Perform the TLS handshake before expecting the server greeting
 - `--read-only`: Omit mutating MCP tools; default from `MCP_NATS_READ_ONLY` (`true`/`1`/`yes`)
 
-`kv_watch`, `object_watch`, and `subscribe` collect updates for a bounded window and then return. Pass `timeout` as a Go duration such as `5s` (default `5s`, maximum `60s`). `request` waits up to `reply_timeout` (default `300ms`, maximum `60s`). `reply` listens for requests for the same bounded `timeout` window and does not run local commands.
+`kv_watch`, `object_watch`, and `subscribe` collect updates for a bounded window and then return. Pass `timeout` as a Go duration such as `5s` (default `5s`, maximum `60s`). `request` waits up to `reply_timeout` (default `300ms`, maximum `60s`). `consumer_next` waits up to `wait` (default `5s`, maximum `60s`). `reply` listens for requests for the same bounded `timeout` window and does not run local commands.
 
 ### Health Endpoints (HTTP transports)
 - `GET /livez`: process liveness check (does not validate NATS dependency)

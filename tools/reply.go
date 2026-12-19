@@ -101,7 +101,7 @@ func (r *ReplyTools) replyHandler() server.ToolHandlerFunc {
 		if err != nil {
 			return nil, err
 		}
-		subject, err := requiredStringFromArgs(argsMap, "subject")
+		subject, err := requiredCLIName(argsMap, "subject")
 		if err != nil {
 			return nil, err
 		}
@@ -140,11 +140,20 @@ func (r *ReplyTools) replyHandler() server.ToolHandlerFunc {
 		if echo {
 			cliArgs = append(cliArgs, "--echo")
 		}
+		cliArgs, err = appendOptionalStringFlag(cliArgs, argsMap, "queue", "--queue")
+		if err != nil {
+			return nil, err
+		}
 		if queue, ok := stringFromArgs(argsMap, "queue"); ok && queue != "" {
-			cliArgs = append(cliArgs, "--queue", queue)
+			if err := rejectFlagLike("queue", queue); err != nil {
+				return nil, err
+			}
 		}
 		headers, err := stringSliceFromArgs(argsMap, "header")
 		if err != nil {
+			return nil, err
+		}
+		if err := rejectFlagLikeValues("header", headers); err != nil {
 			return nil, err
 		}
 		for _, header := range headers {

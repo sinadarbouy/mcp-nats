@@ -98,9 +98,12 @@ func (m *MicroTools) microListHandler() server.ToolHandlerFunc {
 		}
 		cliArgs := []string{"micro", "list", "--json"}
 		if service, ok := stringFromArgs(argsMap, "service"); ok && service != "" {
-			cliArgs = append(cliArgs, service)
+			if err := rejectFlagLike("service", service); err != nil {
+				return nil, err
+			}
+			cliArgs = append(cliArgs, "--", service)
 		}
-		output, err := executor.ExecuteCommand(cliArgs...)
+		output, err := executor.ExecuteTimeout(ctx, common.MaxWatchTimeout, cliArgs...)
 		if err != nil {
 			return nil, err
 		}
@@ -121,9 +124,12 @@ func (m *MicroTools) microPingHandler() server.ToolHandlerFunc {
 		}
 		cliArgs := []string{"micro", "ping"}
 		if service, ok := stringFromArgs(argsMap, "service"); ok && service != "" {
-			cliArgs = append(cliArgs, service)
+			if err := rejectFlagLike("service", service); err != nil {
+				return nil, err
+			}
+			cliArgs = append(cliArgs, "--", service)
 		}
-		output, err := executor.ExecuteCommand(cliArgs...)
+		output, err := executor.ExecuteTimeout(ctx, common.MaxWatchTimeout, cliArgs...)
 		if err != nil {
 			return nil, err
 		}
@@ -138,7 +144,7 @@ func (m *MicroTools) microServiceHandler(command string, jsonOutput bool) server
 		if err != nil {
 			return nil, err
 		}
-		service, err := requiredStringFromArgs(argsMap, "service")
+		service, err := requiredCLIName(argsMap, "service")
 		if err != nil {
 			return nil, err
 		}
@@ -150,11 +156,14 @@ func (m *MicroTools) microServiceHandler(command string, jsonOutput bool) server
 		if jsonOutput {
 			cliArgs = append(cliArgs, "--json")
 		}
-		cliArgs = append(cliArgs, service)
+		cliArgs = append(cliArgs, "--", service)
 		if id, ok := stringFromArgs(argsMap, "id"); ok && id != "" {
+			if err := rejectFlagLike("id", id); err != nil {
+				return nil, err
+			}
 			cliArgs = append(cliArgs, id)
 		}
-		output, err := executor.ExecuteCommand(cliArgs...)
+		output, err := executor.ExecuteTimeout(ctx, common.MaxWatchTimeout, cliArgs...)
 		if err != nil {
 			return nil, err
 		}

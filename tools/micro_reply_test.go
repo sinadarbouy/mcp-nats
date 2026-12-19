@@ -57,6 +57,31 @@ func TestReplyHandler_timeoutOverMax(t *testing.T) {
 	}
 }
 
+func TestReplyHandler_rejectsFlagLikeSubject(t *testing.T) {
+	t.Setenv("NATS_NO_AUTHENTICATION", "true")
+	tools := NewReplyTools(&NATSServerTools{executors: make(map[string]*common.NATSExecutor)})
+	_, err := tools.replyHandler()(context.Background(), mcp.CallToolRequest{
+		Params: mcp.CallToolParams{Arguments: map[string]any{
+			"subject": "--translate",
+			"echo":    true,
+		}},
+	})
+	if err == nil {
+		t.Fatal("expected flag-like subject error")
+	}
+}
+
+func TestMicroInfo_rejectsFlagLikeService(t *testing.T) {
+	t.Setenv("NATS_NO_AUTHENTICATION", "true")
+	tools := NewMicroTools(&NATSServerTools{executors: make(map[string]*common.NATSExecutor)})
+	_, err := tools.microServiceHandler("info", true)(context.Background(), mcp.CallToolRequest{
+		Params: mcp.CallToolParams{Arguments: map[string]any{"service": "--help"}},
+	})
+	if err == nil {
+		t.Fatal("expected flag-like service error")
+	}
+}
+
 func TestReplySchemaOmitsCommand(t *testing.T) {
 	tools := NewReplyTools(&NATSServerTools{})
 	for _, tool := range tools.GetTools() {

@@ -5,6 +5,7 @@ import (
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
+	"github.com/sinadarbouy/mcp-nats/tools/common"
 )
 
 func (s *StreamTools) writeTools() []Tool {
@@ -112,7 +113,7 @@ func (s *StreamTools) streamAddHandler() server.ToolHandlerFunc {
 		if err != nil {
 			return nil, err
 		}
-		stream, err := requiredStringFromArgs(argsMap, "stream")
+		stream, err := requiredCLIName(argsMap, "stream")
 		if err != nil {
 			return nil, err
 		}
@@ -126,28 +127,41 @@ func (s *StreamTools) streamAddHandler() server.ToolHandlerFunc {
 			return nil, err
 		}
 
-		cliArgs := []string{"stream", "add", stream, "--defaults"}
+		cliArgs := []string{"stream", "add", "--defaults"}
 		for _, subject := range subjects {
-			cliArgs = append(cliArgs, "--subjects", subject)
+			cliArgs = append(cliArgs, "--subjects="+subject)
 		}
-		cliArgs = appendOptionalStringFlag(cliArgs, argsMap, "description", "--description")
-		cliArgs = appendOptionalStringFlag(cliArgs, argsMap, "storage", "--storage")
-		cliArgs = appendOptionalStringFlag(cliArgs, argsMap, "retention", "--retention")
-		cliArgs = appendOptionalStringFlag(cliArgs, argsMap, "max_age", "--max-age")
-		cliArgs, err = appendOptionalIntFlag(cliArgs, argsMap, "replicas", "--replicas")
+		cliArgs, err = appendOptionalStringFlag(cliArgs, argsMap, "description", "--description")
 		if err != nil {
 			return nil, err
 		}
-		cliArgs, err = appendOptionalIntFlag(cliArgs, argsMap, "max_msgs", "--max-msgs")
+		cliArgs, err = appendOptionalStringFlag(cliArgs, argsMap, "storage", "--storage")
 		if err != nil {
 			return nil, err
 		}
-		cliArgs, err = appendOptionalIntFlag(cliArgs, argsMap, "max_bytes", "--max-bytes")
+		cliArgs, err = appendOptionalStringFlag(cliArgs, argsMap, "retention", "--retention")
 		if err != nil {
 			return nil, err
 		}
+		cliArgs, err = appendOptionalStringFlag(cliArgs, argsMap, "max_age", "--max-age")
+		if err != nil {
+			return nil, err
+		}
+		cliArgs, err = appendOptionalIntFlag(cliArgs, argsMap, "replicas", "--replicas", 1)
+		if err != nil {
+			return nil, err
+		}
+		cliArgs, err = appendOptionalIntFlag(cliArgs, argsMap, "max_msgs", "--max-msgs", 0)
+		if err != nil {
+			return nil, err
+		}
+		cliArgs, err = appendOptionalIntFlag(cliArgs, argsMap, "max_bytes", "--max-bytes", 0)
+		if err != nil {
+			return nil, err
+		}
+		cliArgs = append(cliArgs, "--", stream)
 
-		output, err := executor.ExecuteCommand(cliArgs...)
+		output, err := executor.ExecuteTimeout(ctx, common.MaxWatchTimeout, cliArgs...)
 		if err != nil {
 			return nil, err
 		}
@@ -162,7 +176,7 @@ func (s *StreamTools) streamEditHandler() server.ToolHandlerFunc {
 		if err != nil {
 			return nil, err
 		}
-		stream, err := requiredStringFromArgs(argsMap, "stream")
+		stream, err := requiredCLIName(argsMap, "stream")
 		if err != nil {
 			return nil, err
 		}
@@ -172,30 +186,39 @@ func (s *StreamTools) streamEditHandler() server.ToolHandlerFunc {
 			return nil, err
 		}
 
-		cliArgs := []string{"stream", "edit", stream, "--force", "--no-interactive"}
+		cliArgs := []string{"stream", "edit", "--force", "--no-interactive"}
 		if subjects, err := stringSliceFromArgs(argsMap, "subjects"); err != nil {
+			return nil, err
+		} else if err := rejectFlagLikeValues("subjects", subjects); err != nil {
 			return nil, err
 		} else {
 			for _, subject := range subjects {
-				cliArgs = append(cliArgs, "--subjects", subject)
+				cliArgs = append(cliArgs, "--subjects="+subject)
 			}
 		}
-		cliArgs = appendOptionalStringFlag(cliArgs, argsMap, "description", "--description")
-		cliArgs = appendOptionalStringFlag(cliArgs, argsMap, "max_age", "--max-age")
-		cliArgs, err = appendOptionalIntFlag(cliArgs, argsMap, "replicas", "--replicas")
+		cliArgs, err = appendOptionalStringFlag(cliArgs, argsMap, "description", "--description")
 		if err != nil {
 			return nil, err
 		}
-		cliArgs, err = appendOptionalIntFlag(cliArgs, argsMap, "max_msgs", "--max-msgs")
+		cliArgs, err = appendOptionalStringFlag(cliArgs, argsMap, "max_age", "--max-age")
 		if err != nil {
 			return nil, err
 		}
-		cliArgs, err = appendOptionalIntFlag(cliArgs, argsMap, "max_bytes", "--max-bytes")
+		cliArgs, err = appendOptionalIntFlag(cliArgs, argsMap, "replicas", "--replicas", 1)
 		if err != nil {
 			return nil, err
 		}
+		cliArgs, err = appendOptionalIntFlag(cliArgs, argsMap, "max_msgs", "--max-msgs", 0)
+		if err != nil {
+			return nil, err
+		}
+		cliArgs, err = appendOptionalIntFlag(cliArgs, argsMap, "max_bytes", "--max-bytes", 0)
+		if err != nil {
+			return nil, err
+		}
+		cliArgs = append(cliArgs, "--", stream)
 
-		output, err := executor.ExecuteCommand(cliArgs...)
+		output, err := executor.ExecuteTimeout(ctx, common.MaxWatchTimeout, cliArgs...)
 		if err != nil {
 			return nil, err
 		}
@@ -217,7 +240,7 @@ func (s *StreamTools) streamPurgeHandler() server.ToolHandlerFunc {
 		if err != nil {
 			return nil, err
 		}
-		stream, err := requiredStringFromArgs(argsMap, "stream")
+		stream, err := requiredCLIName(argsMap, "stream")
 		if err != nil {
 			return nil, err
 		}
@@ -225,9 +248,13 @@ func (s *StreamTools) streamPurgeHandler() server.ToolHandlerFunc {
 		if err != nil {
 			return nil, err
 		}
-		cliArgs := []string{"stream", "purge", stream, "--force"}
-		cliArgs = appendOptionalStringFlag(cliArgs, argsMap, "subject", "--subject")
-		output, err := executor.ExecuteCommand(cliArgs...)
+		cliArgs := []string{"stream", "purge", "--force"}
+		cliArgs, err = appendOptionalStringFlag(cliArgs, argsMap, "subject", "--subject")
+		if err != nil {
+			return nil, err
+		}
+		cliArgs = append(cliArgs, "--", stream)
+		output, err := executor.ExecuteTimeout(ctx, common.MaxWatchTimeout, cliArgs...)
 		if err != nil {
 			return nil, err
 		}
@@ -249,7 +276,7 @@ func (s *StreamTools) confirmedStreamHandler(group, command string) server.ToolH
 		if err != nil {
 			return nil, err
 		}
-		stream, err := requiredStringFromArgs(argsMap, "stream")
+		stream, err := requiredCLIName(argsMap, "stream")
 		if err != nil {
 			return nil, err
 		}
@@ -257,7 +284,7 @@ func (s *StreamTools) confirmedStreamHandler(group, command string) server.ToolH
 		if err != nil {
 			return nil, err
 		}
-		output, err := executor.ExecuteCommand(group, command, stream, "--force")
+		output, err := executor.ExecuteTimeout(ctx, common.MaxWatchTimeout, group, command, "--force", "--", stream)
 		if err != nil {
 			return nil, err
 		}
