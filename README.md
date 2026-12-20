@@ -9,6 +9,12 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server for [N
 
 **This MCP server is certified by [MCP Review](https://mcpreview.com/mcp-servers/sinadarbouy/mcp-nats).**
 
+## Glama
+
+[![sinadarbouy/mcp-nats MCP server](https://glama.ai/mcp/servers/sinadarbouy/mcp-nats/badges/card.svg)](https://glama.ai/mcp/servers/sinadarbouy/mcp-nats)
+
+mcp-nats is listed on [Glama](https://glama.ai/mcp/servers/sinadarbouy/mcp-nats), where you can browse its tools, check its quality score, and try it online with the [MCP Inspector](https://glama.ai/mcp/inspector).
+
 ## Overview
 
 This project provides a Model Context Protocol (MCP) server for NATS, enabling AI models and applications to interact with NATS messaging systems through a standardized interface. It exposes a comprehensive set of tools for interacting with NATS servers, making it ideal for AI-powered applications that need to work with messaging systems.
